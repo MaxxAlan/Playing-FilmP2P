@@ -11,6 +11,7 @@ const Footer: React.FC = () => {
         <p>Chúng tôi tuyên bố miễn trừ mọi trách nhiệm đối với nội dung được phát.</p>
         <p>Dự án mã nguồn mở, dành cho tất cả mọi người.</p>
         <p className="mt-4 pt-4 border-t border-border/50">© {new Date().getFullYear()} XemPhim • Inspired by @Hoang Manh</p>
+        <p className="mt-4 pt-4 border-t border-border/50">© Vợ của chủ kênh: ntkl- Khánh Linh</p>
       </div>
     </footer>
   );
