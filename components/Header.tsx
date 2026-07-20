@@ -25,8 +25,9 @@ const Header: React.FC = () => {
               <span>XemPhimOnline</span>
             </Link>
             <div className="flex items-center gap-4">
-              <nav className="hidden md:flex md:items-center md:space-x-8">
+              <nav className="hidden md:flex md:items-center md:space-x-6 lg:space-x-8">
                 <NavLink to="/" className={navLinkClass}>Trang chủ</NavLink>
+                <NavLink to="/feed" className={navLinkClass}>📱 TikTok Feed</NavLink>
                 <NavLink to="/categories" className={navLinkClass}>Thể loại</NavLink>
                 <NavLink to="/search" className={navLinkClass}>Tìm kiếm</NavLink>
                 <NavLink to="/trailers" className={navLinkClass}>Trailers</NavLink>
@@ -53,8 +54,9 @@ const Header: React.FC = () => {
                 <CloseIcon className="w-8 h-8 text-muted"/>
             </button>
         </div>
-        <nav className="flex flex-col items-center justify-center h-full space-y-8 -mt-16">
+        <nav className="flex flex-col items-center justify-center h-full space-y-6 -mt-16">
           <NavLink to="/" className={mobileNavLinkClass} onClick={closeMenu}>Trang chủ</NavLink>
+          <NavLink to="/feed" className={mobileNavLinkClass} onClick={closeMenu}>📱 TikTok Feed</NavLink>
           <NavLink to="/categories" className={mobileNavLinkClass} onClick={closeMenu}>Thể loại</NavLink>
           <NavLink to="/search" className={mobileNavLinkClass} onClick={closeMenu}>Tìm kiếm</NavLink>
           <NavLink to="/trailers" className={mobileNavLinkClass} onClick={closeMenu}>Trailers</NavLink>

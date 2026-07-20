@@ -30,7 +30,6 @@ const MovieDetailPage: React.FC = () => {
         setSelectedEpisode(null);
       }
 
-      // Fetch dynamic trailer if movie has no static trailerUrl
       if (!movie.trailerUrl) {
         searchTrailer(movie.title, movie.year);
       }
@@ -38,7 +37,8 @@ const MovieDetailPage: React.FC = () => {
       const isAutoplay = searchParams.get('autoplay') === '1' || (location.state as any)?.autoplay;
       if (isAutoplay) {
         const timer = setTimeout(() => {
-          playerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const el = document.getElementById('playerContainer') || playerRef.current;
+          el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 150);
         return () => clearTimeout(timer);
       } else {
@@ -63,10 +63,16 @@ const MovieDetailPage: React.FC = () => {
   if (error) return <p className="text-center text-red-500 mt-10">Error loading movies: {error.message}</p>;
   if (!movie) return <p className="text-center text-muted mt-10">Không tìm thấy phim.</p>;
 
+  const scrollToPlayer = () => {
+    const el = document.getElementById('playerContainer') || playerRef.current;
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
   return (
     <div className="py-8">
-      {/* Khung Player Video - Tự động scroll center khi xem ngay */}
+      {/* Khung Player Video #playerContainer - Tự động scroll center khi xem ngay */}
       <div 
+        id="playerContainer"
         ref={playerRef} 
         className="w-full bg-input rounded-2xl overflow-hidden shadow-2xl border border-border aspect-video scroll-mt-24 transition-all"
       >
@@ -82,7 +88,7 @@ const MovieDetailPage: React.FC = () => {
             ></iframe>
         ) : (
             <div className="w-full h-full flex items-center justify-center bg-black text-muted">
-                Không có nguồn video
+                Không có nguồn video HLS/Drive
             </div>
         )}
       </div>
@@ -124,7 +130,7 @@ const MovieDetailPage: React.FC = () => {
                 key={ep.driveUrl || index}
                 onClick={() => {
                   setSelectedEpisode(ep);
-                  playerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  scrollToPlayer();
                 }}
                 className={`px-4 py-2 rounded-md text-sm font-medium border transition-colors ${selectedEpisode?.driveUrl === ep.driveUrl && selectedEpisode?.title === ep.title
                   ? 'bg-primary text-primary-foreground border-primary' 
@@ -179,7 +185,7 @@ const MovieDetailPage: React.FC = () => {
         onClose={() => setIsTrailerModalOpen(false)}
         onWatchNow={() => {
           setIsTrailerModalOpen(false);
-          playerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          scrollToPlayer();
         }}
       />
     </div>

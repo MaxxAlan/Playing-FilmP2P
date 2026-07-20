@@ -12,6 +12,7 @@ import NotFoundPage from './pages/NotFoundPage';
 import { ThemeProvider } from './contexts/ThemeContext';
 import Chatbot from './components/Chatbot';
 import TrailersPage from './pages/TrailersPage';
+import TikTokFeedPage from './pages/TikTokFeedPage';
 
 const App: React.FC = () => {
   return (
@@ -22,6 +23,7 @@ const App: React.FC = () => {
           <main className="flex-grow w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8">
             <Routes>
               <Route path="/" element={<HomePage />} />
+              <Route path="/feed" element={<TikTokFeedPage />} />
               <Route path="/movie/:id" element={<MovieDetailPage />} />
               <Route path="/categories" element={<CategoriesPage />} />
               <Route path="/search" element={<SearchPage />} />
