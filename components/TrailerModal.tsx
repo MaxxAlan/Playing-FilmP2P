@@ -60,13 +60,13 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-5xl bg-card border border-border rounded-2xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-3xl bg-card border border-border rounded-2xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Bar */}
         <div className="flex items-center justify-between p-4 md:px-6 border-b border-border bg-input/50">
           <div className="flex items-center gap-3">
-            <h2 className="text-lg md:text-xl font-bold text-foreground truncate max-w-md">
+            <h2 className="text-base md:text-lg font-bold text-foreground truncate max-w-md">
               🎬 Trailer: {movie.title}
             </h2>
             {movie.year && (
@@ -83,7 +83,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
                   onClose();
                   onWatchNow(movie);
                 }}
-                className="hidden sm:inline-flex items-center gap-2 px-4 py-1.5 bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-500 hover:to-rose-400 text-white text-sm font-semibold rounded-full shadow transition-all transform hover:scale-105"
+                className="hidden sm:inline-flex items-center gap-2 px-4 py-1.5 bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-500 hover:to-rose-400 text-white text-xs font-semibold rounded-full shadow transition-all transform hover:scale-105"
               >
                 <span>Xem Phim Ngay</span>
               </button>
@@ -94,7 +94,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
               aria-label="Đóng Trailer"
               className="p-2 rounded-full text-muted hover:text-foreground hover:bg-input transition"
             >
-              <CloseIcon className="w-6 h-6" />
+              <CloseIcon className="w-5 h-5" />
             </button>
           </div>
         </div>
@@ -110,7 +110,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm trailer, hậu trường, OST YouTube..."
-              className="w-full pl-10 pr-4 py-2 text-sm bg-input border border-border rounded-xl text-foreground placeholder-muted focus:ring-2 focus:ring-primary outline-none transition"
+              className="w-full pl-10 pr-4 py-2 text-xs bg-input border border-border rounded-xl text-foreground placeholder-muted focus:ring-2 focus:ring-primary outline-none transition"
             />
             <svg
               className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted"
@@ -129,16 +129,16 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
           </div>
           <button
             type="submit"
-            className="px-5 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-xl hover:opacity-90 transition shadow"
+            className="px-4 py-2 text-xs font-medium bg-primary text-primary-foreground rounded-xl hover:opacity-90 transition shadow"
           >
             Tìm kiếm
           </button>
         </form>
 
         {/* Modal Main Content Container */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
-          {/* Top 1 / Active Video Player */}
-          <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black shadow-lg border border-border">
+        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
+          {/* Top 1 / Active Video Player (Giảm 40% kích thước) */}
+          <div className="relative w-full max-w-[80%] mx-auto aspect-video rounded-xl overflow-hidden bg-black shadow-lg border border-border">
             {isLoading ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 gap-3">
                 <Spinner />

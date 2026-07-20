@@ -158,7 +158,7 @@ const MovieDetailPage: React.FC = () => {
           </button>
         </div>
 
-        <div className="aspect-video w-full rounded-2xl overflow-hidden border border-border shadow-lg bg-black relative">
+        <div className="aspect-video w-full max-w-2xl mx-auto rounded-2xl overflow-hidden border border-border shadow-lg bg-black relative">
           {isTrailerLoading ? (
             <div className="flex items-center justify-center h-full">
               <Spinner />
