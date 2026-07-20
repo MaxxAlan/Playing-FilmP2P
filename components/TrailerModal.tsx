@@ -56,7 +56,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 md:p-6 overflow-y-auto animate-[fade-in_0.2s_ease-out]"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 md:p-6 overflow-y-auto animate-[fade-in_0.2s_ease-out]"
       onClick={onClose}
     >
       <div
