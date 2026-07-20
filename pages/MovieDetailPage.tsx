@@ -1,7 +1,5 @@
-// File: maxxalan/playing-filmp2p/Playing-FilmP2P-main/pages/MovieDetailPage.tsx
-
-import React, { useState, useEffect, useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { useMovies } from '../hooks/useMovies';
 import Spinner from '../components/Spinner';
 import type { Episode } from '../types';
@@ -11,21 +9,33 @@ import LazyImage from '../components/LazyImage';
 
 const MovieDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
   const { movies, isLoading, error } = useMovies();
   const [selectedEpisode, setSelectedEpisode] = useState<Episode | null>(null);
+  const playerRef = useRef<HTMLDivElement>(null);
 
   const movie = useMemo(() => movies.find(m => String(m.id) === id), [movies, id]);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
     if (movie) {
       if (movie.episodes && movie.episodes.length > 0) {
         setSelectedEpisode(movie.episodes[0]);
       } else {
         setSelectedEpisode(null);
       }
+
+      const isAutoplay = searchParams.get('autoplay') === '1' || (location.state as any)?.autoplay;
+      if (isAutoplay) {
+        const timer = setTimeout(() => {
+          playerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 150);
+        return () => clearTimeout(timer);
+      } else {
+        window.scrollTo(0, 0);
+      }
     }
-  }, [movie]);
+  }, [movie, searchParams, location]);
   
   const playerSrc = useMemo(() => {
     if (selectedEpisode?.driveUrl) {
@@ -43,16 +53,18 @@ const MovieDetailPage: React.FC = () => {
 
   return (
     <div className="py-8">
-      {/* FIX 1: Thêm aspect-video vào container để đảm bảo tỷ lệ 16:9 responsive */}
-      <div className="w-full bg-input rounded-lg overflow-hidden shadow-lg border border-border aspect-video">
+      {/* Khung Player Video - Tự động scroll center khi xem ngay */}
+      <div 
+        ref={playerRef} 
+        className="w-full bg-input rounded-2xl overflow-hidden shadow-2xl border border-border aspect-video scroll-mt-24 transition-all"
+      >
         {playerSrc ? (
             <iframe
                 title={movie.title}
                 src={playerSrc}
-                // FIX 2: Đặt kích thước là 100% để lấp đầy container aspect-video
                 className="w-full h-full border-0"
-                // FIX 3: Thêm các thuộc tính toàn màn hình để tối đa hóa khả năng tương thích trên di động/tablet
                 allowFullScreen
+                allow="autoplay"
                 webkitallowfullscreen="true"
                 mozallowfullscreen="true"
             ></iframe>
@@ -79,7 +91,7 @@ const MovieDetailPage: React.FC = () => {
             <span>{movie.year}</span>
             <div className="flex items-center gap-1">
                 <StarIcon className="w-4 h-4 text-yellow-500"/>
-                <span className="font-semibold">8.5</span>
+                <span className="font-semibold">{movie.rating?.toFixed(1) || '8.5'}</span>
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -98,7 +110,10 @@ const MovieDetailPage: React.FC = () => {
             {movie.episodes.map((ep, index) => (
               <button
                 key={ep.driveUrl || index}
-                onClick={() => setSelectedEpisode(ep)}
+                onClick={() => {
+                  setSelectedEpisode(ep);
+                  playerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }}
                 className={`px-4 py-2 rounded-md text-sm font-medium border transition-colors ${selectedEpisode?.driveUrl === ep.driveUrl && selectedEpisode?.title === ep.title
                   ? 'bg-primary text-primary-foreground border-primary' 
                   : 'bg-input border-border hover:border-primary hover:text-link'}`}
@@ -111,7 +126,7 @@ const MovieDetailPage: React.FC = () => {
       )}
 
       <div className="my-8">
-        <h3 className="text-xl font-semibold mb-4 text-foreground">Trailer</h3>
+        <h3 className="text-xl font-semibold mb-4 text-foreground">Trailer Phim</h3>
         {movie.trailerUrl ? (
           <div className="aspect-video w-full rounded-lg overflow-hidden border border-border">
             <iframe
@@ -131,7 +146,6 @@ const MovieDetailPage: React.FC = () => {
       </div>
       
       <RecommendedMovies currentMovie={movie} />
-
     </div>
   );
 };

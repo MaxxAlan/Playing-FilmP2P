@@ -4,6 +4,13 @@ export interface Episode {
   driveUrl: string;
 }
 
+export interface TrailerResult {
+  id: string;
+  title: string;
+  thumbnailUrl: string;
+  duration?: string;
+}
+
 export interface Movie {
   id: string | number;
   title: string;
