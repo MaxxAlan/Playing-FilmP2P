@@ -6,6 +6,8 @@ import type { Episode } from '../types';
 import RecommendedMovies from '../components/RecommendedMovies';
 import StarIcon from '../components/icons/StarIcon';
 import LazyImage from '../components/LazyImage';
+import { useTrailerSearch } from '../hooks/useTrailerSearch';
+import TrailerModal from '../components/TrailerModal';
 
 const MovieDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -13,7 +15,10 @@ const MovieDetailPage: React.FC = () => {
   const location = useLocation();
   const { movies, isLoading, error } = useMovies();
   const [selectedEpisode, setSelectedEpisode] = useState<Episode | null>(null);
+  const [isTrailerModalOpen, setIsTrailerModalOpen] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
+
+  const { trailerId, isLoading: isTrailerLoading, searchTrailer } = useTrailerSearch();
 
   const movie = useMemo(() => movies.find(m => String(m.id) === id), [movies, id]);
 
@@ -23,6 +28,11 @@ const MovieDetailPage: React.FC = () => {
         setSelectedEpisode(movie.episodes[0]);
       } else {
         setSelectedEpisode(null);
+      }
+
+      // Fetch dynamic trailer if movie has no static trailerUrl
+      if (!movie.trailerUrl) {
+        searchTrailer(movie.title, movie.year);
       }
 
       const isAutoplay = searchParams.get('autoplay') === '1' || (location.state as any)?.autoplay;
@@ -35,7 +45,7 @@ const MovieDetailPage: React.FC = () => {
         window.scrollTo(0, 0);
       }
     }
-  }, [movie, searchParams, location]);
+  }, [movie, searchParams, location, searchTrailer]);
   
   const playerSrc = useMemo(() => {
     if (selectedEpisode?.driveUrl) {
@@ -46,6 +56,8 @@ const MovieDetailPage: React.FC = () => {
     }
     return '';
   }, [movie, selectedEpisode]);
+
+  const activeTrailerYoutubeId = movie?.trailerUrl || trailerId || '8Qn_spdM5Zg';
 
   if (isLoading) return <Spinner />;
   if (error) return <p className="text-center text-red-500 mt-10">Error loading movies: {error.message}</p>;
@@ -125,27 +137,51 @@ const MovieDetailPage: React.FC = () => {
         </div>
       )}
 
-      <div className="my-8">
-        <h3 className="text-xl font-semibold mb-4 text-foreground">Trailer Phim</h3>
-        {movie.trailerUrl ? (
-          <div className="aspect-video w-full rounded-lg overflow-hidden border border-border">
+      {/* Dynamic YouTube Trailer Section */}
+      <div className="my-8 space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xl font-semibold text-foreground">Trailer Phim</h3>
+          <button
+            onClick={() => setIsTrailerModalOpen(true)}
+            className="text-xs md:text-sm px-4 py-2 bg-input hover:bg-border text-foreground rounded-lg border border-border transition flex items-center gap-2"
+          >
+            <svg className="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+            </svg>
+            <span>Khám phá Top 10 Trailer & OST</span>
+          </button>
+        </div>
+
+        <div className="aspect-video w-full rounded-2xl overflow-hidden border border-border shadow-lg bg-black relative">
+          {isTrailerLoading ? (
+            <div className="flex items-center justify-center h-full">
+              <Spinner />
+            </div>
+          ) : (
             <iframe
-              src={`https://www.youtube.com/embed/${movie.trailerUrl}`}
-              title={`${movie.title} Trailer`}
+              src={`https://www.youtube.com/embed/${activeTrailerYoutubeId}`}
+              title={`${movie.title} Dynamic Trailer`}
               frameBorder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
               className="w-full h-full"
             ></iframe>
-          </div>
-        ) : (
-          <div className="flex items-center justify-center h-48 bg-input border-2 border-dashed border-border rounded-lg">
-            <p className="text-muted">Trailer không có sẵn.</p>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       
       <RecommendedMovies currentMovie={movie} />
+
+      {/* Trailer Modal */}
+      <TrailerModal
+        movie={movie}
+        isOpen={isTrailerModalOpen}
+        onClose={() => setIsTrailerModalOpen(false)}
+        onWatchNow={() => {
+          setIsTrailerModalOpen(false);
+          playerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }}
+      />
     </div>
   );
 };
