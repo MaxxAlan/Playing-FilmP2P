@@ -29,7 +29,6 @@ const Header: React.FC = () => {
                 <NavLink to="/" className={navLinkClass}>Trang chủ</NavLink>
                 <NavLink to="/categories" className={navLinkClass}>Thể loại</NavLink>
                 <NavLink to="/search" className={navLinkClass}>Tìm kiếm</NavLink>
-                <NavLink to="/trailers" className={navLinkClass}>Trailers</NavLink>
                 <NavLink to="/about" className={navLinkClass}>Giới thiệu</NavLink>
                 <NavLink to="/contact" className={navLinkClass}>Liên hệ</NavLink>
               </nav>
@@ -57,7 +56,6 @@ const Header: React.FC = () => {
           <NavLink to="/" className={mobileNavLinkClass} onClick={closeMenu}>Trang chủ</NavLink>
           <NavLink to="/categories" className={mobileNavLinkClass} onClick={closeMenu}>Thể loại</NavLink>
           <NavLink to="/search" className={mobileNavLinkClass} onClick={closeMenu}>Tìm kiếm</NavLink>
-          <NavLink to="/trailers" className={mobileNavLinkClass} onClick={closeMenu}>Trailers</NavLink>
           <NavLink to="/about" className={mobileNavLinkClass} onClick={closeMenu}>Giới thiệu</NavLink>
           <NavLink to="/contact" className={mobileNavLinkClass} onClick={closeMenu}>Liên hệ</NavLink>
         </nav>

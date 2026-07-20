@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { Movie, TrailerResult } from '../types';
 import { useTrailerSearch } from '../hooks/useTrailerSearch';
 import Spinner from './Spinner';
@@ -17,24 +18,27 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
   onClose,
   onWatchNow,
 }) => {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
+  const [showExitPrompt, setShowExitPrompt] = useState(false);
+
   const {
     trailers,
     activeTrailer,
     setActiveTrailer,
     isLoading,
-    error,
     searchTrailers,
   } = useTrailerSearch();
 
   // Search when modal opens or movie changes
   useEffect(() => {
     if (isOpen && movie) {
+      setShowExitPrompt(false);
       const query = `${movie.title} trailer`;
       setSearchQuery(query);
       searchTrailers(movie.title, movie.year);
     }
-  }, [isOpen, movie]);
+  }, [isOpen, movie, searchTrailers]);
 
   if (!isOpen || !movie) return null;
 
@@ -49,6 +53,26 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
     setActiveTrailer(video);
   };
 
+  const handleRequestClose = () => {
+    setShowExitPrompt(true);
+  };
+
+  const handleConfirmWatchNow = () => {
+    setShowExitPrompt(false);
+    onClose();
+    if (onWatchNow) {
+      onWatchNow(movie);
+    } else {
+      navigate(`/movie/${movie.id}?autoplay=1`, { state: { autoplay: true } });
+    }
+  };
+
+  const handleChooseAnotherMovie = () => {
+    setShowExitPrompt(false);
+    onClose();
+    navigate('/');
+  };
+
   const currentVideoId = activeTrailer?.id || movie.trailerUrl || (trailers[0]?.id ?? '');
   const embedUrl = currentVideoId
     ? `https://www.youtube.com/embed/${currentVideoId}?autoplay=1&enablejsapi=1&rel=0`
@@ -56,8 +80,8 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-md p-4 md:p-6 overflow-y-auto animate-[fade-in_0.2s_ease-out]"
-      onClick={onClose}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 md:p-6 overflow-y-auto animate-[fade-in_0.2s_ease-out]"
+      onClick={handleRequestClose}
     >
       <div
         className="relative w-full max-w-3xl bg-card border border-border rounded-2xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[90vh]"
@@ -77,20 +101,15 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {onWatchNow && (
-              <button
-                onClick={() => {
-                  onClose();
-                  onWatchNow(movie);
-                }}
-                className="hidden sm:inline-flex items-center gap-2 px-4 py-1.5 bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-500 hover:to-rose-400 text-white text-xs font-semibold rounded-full shadow transition-all transform hover:scale-105"
-              >
-                <span>Xem Phim Ngay</span>
-              </button>
-            )}
+            <button
+              onClick={handleConfirmWatchNow}
+              className="hidden sm:inline-flex items-center gap-2 px-4 py-1.5 bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-500 hover:to-rose-400 text-white text-xs font-semibold rounded-full shadow transition-all transform hover:scale-105"
+            >
+              <span>▶ Xem Phim Ngay</span>
+            </button>
 
             <button
-              onClick={onClose}
+              onClick={handleRequestClose}
               aria-label="Đóng Trailer"
               className="p-2 rounded-full text-muted hover:text-foreground hover:bg-input transition"
             >
@@ -137,7 +156,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
 
         {/* Modal Main Content Container */}
         <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
-          {/* Top 1 / Active Video Player (Giảm 40% kích thước) */}
+          {/* Top 1 / Active Video Player */}
           <div className="relative w-full max-w-[80%] mx-auto aspect-video rounded-xl overflow-hidden bg-black shadow-lg border border-border">
             {isLoading ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 gap-3">
@@ -238,30 +257,61 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
         </div>
 
         {/* Footer Action Bar */}
-        {onWatchNow && (
-          <div className="p-4 border-t border-border bg-input/40 flex justify-end">
-            <button
-              onClick={() => {
-                onClose();
-                onWatchNow(movie);
-              }}
-              className="px-6 py-2.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold rounded-xl shadow-lg transition-all transform hover:scale-105 flex items-center gap-2 text-sm"
-            >
-              <span>Xem Phim Ngay</span>
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M14 5l7 7m0 0l-7 7m7-7H3"
-                />
-              </svg>
-            </button>
+        <div className="p-4 border-t border-border bg-input/40 flex justify-end gap-3">
+          <button
+            onClick={handleConfirmWatchNow}
+            className="px-6 py-2.5 bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-500 hover:to-rose-400 text-white font-bold rounded-xl shadow-lg transition-all transform hover:scale-105 flex items-center gap-2 text-sm"
+          >
+            <span>▶ Xem Phim Ngay</span>
+          </button>
+        </div>
+
+        {/* EXIT CONFIRMATION DIALOG / PROMPT OVERLAY */}
+        {showExitPrompt && (
+          <div
+            className="absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-6 animate-[fade-in_0.2s_ease-out]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-full max-w-md bg-card border border-border rounded-2xl p-6 shadow-2xl text-center space-y-5 animate-[scale-up_0.2s_ease-out]">
+              <div className="w-14 h-14 rounded-full bg-primary/20 text-primary flex items-center justify-center mx-auto text-2xl">
+                🎬
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-lg font-bold text-foreground">
+                  Bạn có muốn xem bộ phim này ngay không?
+                </h3>
+                <p className="text-xs text-muted">
+                  Phim: <span className="text-primary font-semibold">{movie.title}</span>
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3 pt-2">
+                {/* Option 1: Watch this movie */}
+                <button
+                  onClick={handleConfirmWatchNow}
+                  className="w-full py-3 bg-gradient-to-r from-red-600 to-rose-500 hover:from-red-500 hover:to-rose-400 text-white font-extrabold text-sm rounded-xl shadow-lg transition-all transform active:scale-95 flex items-center justify-center gap-2"
+                >
+                  <span>▶ Xem Phim Này Ngay</span>
+                </button>
+
+                {/* Option 2: Choose another movie */}
+                <button
+                  onClick={handleChooseAnotherMovie}
+                  className="w-full py-3 bg-input hover:bg-border text-foreground font-semibold text-sm rounded-xl border border-border transition flex items-center justify-center gap-2"
+                >
+                  <span>🍿 Chọn Phim Khác (Về trang chủ)</span>
+                </button>
+
+                {/* Option 3: Continue watching trailer */}
+                <button
+                  onClick={() => setShowExitPrompt(false)}
+                  className="text-xs text-muted hover:text-foreground pt-1"
+                >
+                  ← Tiếp tục xem Trailer
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>
