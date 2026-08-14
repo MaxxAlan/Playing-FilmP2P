@@ -7,6 +7,7 @@ Truy cập trang demo trực tiếp tại: https://xemphimonline.vercel.app/
 Vì không thể trực tiếp cập nhập các bộ phim liên tục, nếu bạn thích bộ phim nào mà chúng tôi chưa có hãy cập nhập nó tại đây:
 
 https://crytals-sc.github.io/json-link/
+
 ## ✨ Tính Năng Nổi Bật
 
 - **Giao Diện Hiện Đại**: Thiết kế sạch sẽ, tập trung vào trải nghiệm người dùng với các hiệu ứng chuyển động mượt mà.
@@ -40,24 +41,28 @@ Bạn cũng có thể ghé thăm hoặc theo dõi mình qua trang GitHub cá nh�
 ## 🔧 Cài Đặt và Chạy Dự Án Tại Local
 
 ### Yêu cầu:
+
 - Node.js (phiên bản 18.x trở lên)
 - npm
 
 ### Các bước thực hiện:
 
 1. Clone repository về máy:
+
    ```
    git clone https://github.com/MaxxAlan/Playing-FilmP2P.git
    cd Playing-FilmP2P
    ```
 
 2. Cài đặt các gói phụ thuộc:
+
    ```
    npm install
    ```
 
 3. Tạo tệp môi trường:
    Tạo một tệp `.env` ở thư mục gốc và thêm khóa API của bạn vào:
+
    ```
    GEMINI_API_KEY=your_gemini_api_key_here
    ```
@@ -65,6 +70,7 @@ Bạn cũng có thể ghé thăm hoặc theo dõi mình qua trang GitHub cá nh�
    Lưu ý: Để lấy Gemini API key, hãy truy cập [Google AI Studio](https://aistudio.google.com/).
 
 4. Chạy máy chủ phát triển:
+
    ```
    npm run dev
    ```
@@ -74,6 +80,7 @@ Bạn cũng có thể ghé thăm hoặc theo dõi mình qua trang GitHub cá nh�
 ## 🌐 Triển Khai Lên GitHub Pages
 
 1. Cài đặt gh-pages:
+
    ```
    npm install gh-pages --save-dev
    ```
@@ -81,6 +88,7 @@ Bạn cũng có thể ghé thăm hoặc theo dõi mình qua trang GitHub cá nh�
 2. Cập nhật package.json:
    Mở tệp `package.json` và thêm/cập nhật các dòng sau:
    - Thêm `homepage` ở đầu tệp:
+
      ```
      "homepage": "https://MaxxAlan.github.io/Playing-FilmP2P",
      ```
@@ -98,18 +106,20 @@ Bạn cũng có thể ghé thăm hoặc theo dõi mình qua trang GitHub cá nh�
 
 3. Cập nhật vite.config.ts:
    Mở tệp `vite.config.ts` và thêm thuộc tính `base`:
+
    ```typescript
-   import { defineConfig } from 'vite'
-   import react from '@vitejs/plugin-react'
+   import { defineConfig } from 'vite';
+   import react from '@vitejs/plugin-react';
 
    export default defineConfig({
-     base: '/Playing-FilmP2P/', 
+     base: '/Playing-FilmP2P/',
      plugins: [react()],
-   })
+   });
    ```
 
 4. Triển khai:
    Chạy lệnh sau trong terminal:
+
    ```
    npm run deploy
    ```
@@ -125,6 +135,7 @@ Bạn cũng có thể ghé thăm hoặc theo dõi mình qua trang GitHub cá nh�
 Dự án này được cấp phép theo Giấy phép MIT.
 
 ## 🙏 Lời Cảm Ơn
+
 - Mã nguồn của dự án là công khai, tự do chỉnh sửa, cải thiện.
 - Cảm hứng từ một web xem phim xưa, công khai mọi link nguồn.
 - Dữ liệu phim có trong web này sẽ luôn công khai cho cộng đồng.
