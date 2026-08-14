@@ -6,7 +6,7 @@ import type { Episode } from '../types';
 import RecommendedMovies from '../components/RecommendedMovies';
 import StarIcon from '../components/icons/StarIcon';
 import LazyImage from '../components/LazyImage';
-import { useTrailerSearch } from '../hooks/useTrailerSearch';
+import { buildYouTubeSearchUrl, useTrailerSearch } from '../hooks/useTrailerSearch';
 import TrailerModal from '../components/TrailerModal';
 
 const MovieDetailPage: React.FC = () => {
@@ -18,7 +18,7 @@ const MovieDetailPage: React.FC = () => {
   const [isTrailerModalOpen, setIsTrailerModalOpen] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
 
-  const { trailerId, isLoading: isTrailerLoading, searchTrailer } = useTrailerSearch();
+  const { trailerId, isLoading: isTrailerLoading, error: trailerError, searchTrailer } = useTrailerSearch();
 
   const movie = useMemo(() => movies.find(m => String(m.id) === id), [movies, id]);
 
@@ -30,9 +30,7 @@ const MovieDetailPage: React.FC = () => {
         setSelectedEpisode(null);
       }
 
-      if (!movie.trailerUrl) {
-        searchTrailer(movie.title, movie.year);
-      }
+      searchTrailer(movie.title, movie.year, movie.trailerUrl);
 
       const isAutoplay = searchParams.get('autoplay') === '1' || (location.state as any)?.autoplay;
       if (isAutoplay) {
@@ -57,7 +55,8 @@ const MovieDetailPage: React.FC = () => {
     return '';
   }, [movie, selectedEpisode]);
 
-  const activeTrailerYoutubeId = movie?.trailerUrl || trailerId || '8Qn_spdM5Zg';
+  const activeTrailerYoutubeId = trailerId;
+  const youtubeSearchUrl = movie ? buildYouTubeSearchUrl(movie.title, movie.year) : '';
 
   if (isLoading) return <Spinner />;
   if (error) return <p className="text-center text-red-500 mt-10">Error loading movies: {error.message}</p>;
@@ -154,7 +153,7 @@ const MovieDetailPage: React.FC = () => {
             <svg className="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 24 24">
               <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
             </svg>
-            <span>Khám phá Top 10 Trailer & OST</span>
+            <span>Mở danh sách trailer</span>
           </button>
         </div>
 
@@ -163,7 +162,7 @@ const MovieDetailPage: React.FC = () => {
             <div className="flex items-center justify-center h-full">
               <Spinner />
             </div>
-          ) : (
+          ) : activeTrailerYoutubeId ? (
             <iframe
               src={`https://www.youtube.com/embed/${activeTrailerYoutubeId}`}
               title={`${movie.title} Dynamic Trailer`}
@@ -172,6 +171,23 @@ const MovieDetailPage: React.FC = () => {
               allowFullScreen
               className="w-full h-full"
             ></iframe>
+          ) : (
+            <div className="h-full flex flex-col items-center justify-center text-center px-6 gap-4 bg-gradient-to-br from-black via-slate-950 to-black">
+              <div className="text-4xl" aria-hidden="true">🎬</div>
+              <div>
+                <p className="text-sm font-semibold text-white">Chưa có trailer được xác minh</p>
+                <p className="text-xs text-slate-400 mt-1">Không phát video mặc định sai phim.</p>
+              </div>
+              <a
+                href={youtubeSearchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-xl transition"
+              >
+                Tìm trailer trên YouTube ↗
+              </a>
+              {trailerError && <p className="text-xs text-amber-400" role="status">{trailerError}</p>}
+            </div>
           )}
         </div>
       </div>

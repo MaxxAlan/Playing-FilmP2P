@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Movie, TrailerResult } from '../types';
-import { useTrailerSearch } from '../hooks/useTrailerSearch';
+import { buildYouTubeSearchUrl, useTrailerSearch } from '../hooks/useTrailerSearch';
 import Spinner from './Spinner';
 import CloseIcon from './icons/CloseIcon';
 
@@ -27,6 +27,8 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
     activeTrailer,
     setActiveTrailer,
     isLoading,
+    error,
+    canSearchInApp,
     searchTrailers,
   } = useTrailerSearch();
 
@@ -36,7 +38,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
       setShowExitPrompt(false);
       const query = `${movie.title} trailer`;
       setSearchQuery(query);
-      searchTrailers(movie.title, movie.year);
+      searchTrailers(movie.title, movie.year, movie.trailerUrl);
     }
   }, [isOpen, movie, searchTrailers]);
 
@@ -45,7 +47,11 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      searchTrailers(searchQuery.trim());
+      if (canSearchInApp) {
+        searchTrailers(searchQuery.trim());
+      } else {
+        window.open(buildYouTubeSearchUrl(searchQuery.trim()), '_blank', 'noopener,noreferrer');
+      }
     }
   };
 
@@ -73,10 +79,11 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
     navigate('/');
   };
 
-  const currentVideoId = activeTrailer?.id || movie.trailerUrl || (trailers[0]?.id ?? '');
+  const currentVideoId = activeTrailer?.id || (trailers[0]?.id ?? '');
   const embedUrl = currentVideoId
-    ? `https://www.youtube.com/embed/${currentVideoId}?autoplay=1&enablejsapi=1&rel=0`
+    ? `https://www.youtube.com/embed/${currentVideoId}?autoplay=1&rel=0`
     : '';
+  const youtubeSearchUrl = buildYouTubeSearchUrl(searchQuery || movie.title, movie.year);
 
   return (
     <div
@@ -150,7 +157,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
             type="submit"
             className="px-4 py-2 text-xs font-medium bg-primary text-primary-foreground rounded-xl hover:opacity-90 transition shadow"
           >
-            Tìm kiếm
+            {canSearchInApp ? 'Tìm trong web' : 'Tìm trên YouTube'}
           </button>
         </form>
 
@@ -174,11 +181,27 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
                 allowFullScreen
               />
             ) : (
-              <div className="flex items-center justify-center h-full text-muted">
-                Không tìm thấy video trailer nào.
+              <div className="flex flex-col items-center justify-center h-full text-center px-6 gap-4 bg-gradient-to-br from-black via-slate-950 to-black">
+                <div className="text-4xl" aria-hidden="true">🎬</div>
+                <div>
+                  <p className="text-sm font-semibold text-white">Chưa có trailer được xác minh</p>
+                  <p className="text-xs text-slate-400 mt-1">Web sẽ không tự phát video ngẫu nhiên không liên quan.</p>
+                </div>
+                <a
+                  href={youtubeSearchUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-xl transition"
+                >
+                  Tìm “{movie.title}” trên YouTube ↗
+                </a>
               </div>
             )}
           </div>
+
+          {error && !isLoading && (
+            <p className="text-xs text-amber-400 text-center" role="status">{error}</p>
+          )}
 
           {/* Currently Playing Title */}
           {activeTrailer && (
@@ -195,7 +218,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
           )}
 
           {/* Top 10 YouTube Search Results Section */}
-          <div className="space-y-3">
+          {trailers.length > 0 || isLoading ? <div className="space-y-3">
             <h4 className="text-sm font-bold text-muted uppercase tracking-wider">
               Top Kết Quả Tìm Kiếm YouTube ({trailers.length})
             </h4>
@@ -248,12 +271,8 @@ const TrailerModal: React.FC<TrailerModalProps> = ({
                   );
                 })}
               </div>
-            ) : (
-              !isLoading && (
-                <p className="text-xs text-muted">Không tìm thấy danh sách video liên quan.</p>
-              )
-            )}
-          </div>
+            ) : null}
+          </div> : null}
         </div>
 
         {/* Footer Action Bar */}
