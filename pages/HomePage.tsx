@@ -1,6 +1,7 @@
 // File: maxxalan/playing-filmp2p/Playing-FilmP2P-main/pages/HomePage.tsx
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMovies } from '../hooks/useMovies';
 import MovieCard from '../components/MovieCard';
 import MovieCardSkeleton from '../components/MovieCardSkeleton';
@@ -12,6 +13,7 @@ const PAGE_SIZE = 18;
 const HERO_ROTATION_INTERVAL = 3999; // 4 seconds
 
 const HomePage: React.FC = () => {
+  const navigate = useNavigate();
   const { movies, isLoading, error } = useMovies();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -76,25 +78,38 @@ const HomePage: React.FC = () => {
         key={featuredMovie?.id} 
         onHoverChange={setIsHeroPaused} 
       />
-      <section className="py-8">
-        <div className="relative">
-          <input
+       <section className="py-8">
+         <form
+           className="relative"
+           onSubmit={(event) => {
+             event.preventDefault();
+             const query = searchTerm.trim();
+             navigate(query ? `/search?q=${encodeURIComponent(query)}` : '/search');
+           }}
+         >
+           <input
             id="searchInput"
             type="search"
-            placeholder="Tìm kiếm phim bạn yêu thích..."
+             placeholder="Tìm tên phim, nội dung, thể loại…"
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full pl-12 pr-4 py-4 bg-input border border-border rounded-full focus:ring-2 focus:ring-primary focus:border-primary outline-none transition"
-            aria-label="Search movies"
-          />
+             className="w-full min-h-14 pl-12 pr-24 py-4 bg-input border border-border rounded-full focus:ring-2 focus:ring-primary focus:border-primary outline-none transition"
+             aria-label="Tìm phim"
+           />
           <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none">
              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          </div>
-        </div>
-      </section>
+           </div>
+           <button
+             type="submit"
+             className="absolute right-1.5 top-1/2 min-h-11 -translate-y-1/2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground hover:opacity-90"
+           >
+             Tìm
+           </button>
+         </form>
+       </section>
       
       <h2 className="text-2xl font-bold mb-6 text-foreground scroll-mt-20" id="movie-grid">Phim Mới Cập Nhật</h2>
       

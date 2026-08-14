@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import MenuIcon from './icons/MenuIcon';
 import CloseIcon from './icons/CloseIcon';
@@ -14,6 +14,15 @@ const Header: React.FC = () => {
     `block py-3 text-2xl font-semibold text-center ${isActive ? 'text-primary' : 'text-foreground hover:text-link'}`;
 
   const closeMenu = () => setIsMenuOpen(false);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isMenuOpen]);
 
   return (
     <>
@@ -35,8 +44,24 @@ const Header: React.FC = () => {
               <div className="hidden md:block">
                 <ThemeSwitcher />
               </div>
-              <div className="md:hidden">
-                <button onClick={() => setIsMenuOpen(!isMenuOpen)} aria-label="Toggle menu">
+              <div className="flex items-center gap-1 md:hidden">
+                <Link
+                  to="/search"
+                  onClick={closeMenu}
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-muted hover:bg-input hover:text-foreground"
+                  aria-label="Tìm phim"
+                >
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" />
+                    <path strokeLinecap="round" d="m20 20-3.5-3.5" />
+                  </svg>
+                </Link>
+                <button
+                  onClick={() => setIsMenuOpen(!isMenuOpen)}
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-input"
+                  aria-label={isMenuOpen ? 'Đóng menu' : 'Mở menu'}
+                  aria-expanded={isMenuOpen}
+                >
                   <MenuIcon className="w-6 h-6 text-muted" />
                 </button>
               </div>
@@ -46,7 +71,7 @@ const Header: React.FC = () => {
       </header>
 
       {/* Mobile Menu Overlay */}
-      <div className={`fixed inset-0 z-40 bg-background/95 backdrop-blur-lg transition-transform duration-300 ease-in-out md:hidden ${isMenuOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+      <div className={`fixed inset-0 z-[60] bg-background/95 backdrop-blur-lg transition-transform duration-300 ease-in-out md:hidden ${isMenuOpen ? 'translate-x-0' : 'translate-x-full'}`} aria-hidden={!isMenuOpen}>
         <div className="flex justify-end p-5">
             <button onClick={closeMenu} aria-label="Close menu">
                 <CloseIcon className="w-8 h-8 text-muted"/>

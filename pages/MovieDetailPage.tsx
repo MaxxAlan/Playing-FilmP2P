@@ -8,6 +8,7 @@ import StarIcon from '../components/icons/StarIcon';
 import LazyImage from '../components/LazyImage';
 import { buildYouTubeSearchUrl, useTrailerSearch } from '../hooks/useTrailerSearch';
 import TrailerModal from '../components/TrailerModal';
+import MoviePlayer from '../components/MoviePlayer';
 
 const MovieDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -45,15 +46,19 @@ const MovieDetailPage: React.FC = () => {
     }
   }, [movie, searchParams, location, searchTrailer]);
   
-  const playerSrc = useMemo(() => {
+  const playerSource = useMemo(() => {
     if (selectedEpisode?.driveUrl) {
-      return `https://drive.google.com/file/d/${selectedEpisode.driveUrl}/preview`;
+      return selectedEpisode.driveUrl;
     }
     if (movie?.driveUrl) {
-      return `https://drive.google.com/file/d/${movie.driveUrl}/preview`;
+      return movie.driveUrl;
     }
     return '';
   }, [movie, selectedEpisode]);
+
+  const activeSubtitles = selectedEpisode?.subtitles?.length
+    ? selectedEpisode.subtitles
+    : movie?.subtitles;
 
   const activeTrailerYoutubeId = trailerId;
   const youtubeSearchUrl = movie ? buildYouTubeSearchUrl(movie.title, movie.year) : '';
@@ -69,27 +74,16 @@ const MovieDetailPage: React.FC = () => {
 
   return (
     <div className="py-8">
-      {/* Khung Player Video #playerContainer - Tự động scroll center khi xem ngay */}
       <div 
         id="playerContainer"
         ref={playerRef} 
-        className="w-full bg-input rounded-2xl overflow-hidden shadow-2xl border border-border aspect-video scroll-mt-24 transition-all"
+        className="w-full scroll-mt-24"
       >
-        {playerSrc ? (
-            <iframe
-                title={movie.title}
-                src={playerSrc}
-                className="w-full h-full border-0"
-                allowFullScreen
-                allow="autoplay"
-                webkitallowfullscreen="true"
-                mozallowfullscreen="true"
-            ></iframe>
-        ) : (
-            <div className="w-full h-full flex items-center justify-center bg-black text-muted">
-                Không có nguồn video HLS/Drive
-            </div>
-        )}
+        <MoviePlayer
+          source={playerSource}
+          title={movie.title}
+          subtitles={activeSubtitles}
+        />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mt-8">

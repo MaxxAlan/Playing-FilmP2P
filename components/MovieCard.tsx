@@ -51,20 +51,25 @@ const MovieCard: React.FC<MovieCardProps> = ({ movie, onOpenTrailer }) => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
   };
 
-  const displayRating = movie.rating?.toFixed(1) || '7.5';
+  const displayRating = movie.rating?.toFixed(1) || '—';
   const movieType = (movie.episodes && movie.episodes.length > 0) ? 'PHIM BỘ' : 'PHIM LẺ';
   const durationText = movie.episodes && movie.episodes.length > 0 
     ? `${movie.episodes.length} Tập` 
-    : '110 phút';
+    : movie.duration || 'Chưa rõ';
 
   return (
     <>
       <div 
-        onClick={handleWatchNow}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         className="group relative bg-card rounded-2xl overflow-hidden border border-border hover:border-purple-500/60 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 hover:scale-105 cursor-pointer flex flex-col h-full"
       >
+        <button
+          type="button"
+          onClick={handleWatchNow}
+          className="absolute inset-0 z-[15] cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary"
+          aria-label={`Xem ${movie.title}`}
+        />
         {/* Poster Container */}
         <div className="relative w-full aspect-[2/3] overflow-hidden bg-black/40">
           <LazyImage
@@ -96,7 +101,7 @@ const MovieCard: React.FC<MovieCardProps> = ({ movie, onOpenTrailer }) => {
           </div>
 
           {/* Quick Hover Overlay preview indicator */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 p-4 flex flex-col justify-end gap-2 z-20">
+          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-end gap-2 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-4 opacity-0 transition-opacity duration-300 group-hover:pointer-events-auto group-hover:opacity-100">
             <div className="space-y-1">
               <span className="text-[10px] uppercase tracking-wider text-purple-400 font-extrabold">
                 {movie.genre?.[0] || 'Phim Mới'}

@@ -1,7 +1,15 @@
 
+export interface SubtitleTrack {
+  src: string;
+  label: string;
+  language: string;
+  default?: boolean;
+}
+
 export interface Episode {
   title: string;
   driveUrl: string;
+  subtitles?: SubtitleTrack[];
 }
 
 export interface TrailerResult {
@@ -22,6 +30,9 @@ export interface Movie {
   episodes?: Episode[];
   trailerUrl?: string;
   rating?: number | null;
+  duration?: string;
+  category?: string;
+  subtitles?: SubtitleTrack[];
 }
 
 // FIX: Add ChatMessage interface for chatbot functionality.
