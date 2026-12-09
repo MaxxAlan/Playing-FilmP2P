@@ -29,13 +29,20 @@ type fixture struct {
 
 func die(s string) { fmt.Fprintln(os.Stderr, s); os.Exit(2) }
 func main() {
-	if len(os.Args) != 5 {
-		die("Usage: go run bench-fullhd.go FILE[,FILE] URL[,URL] WORKERS COUNT")
+	if len(os.Args) != 5 && len(os.Args) != 6 {
+		die("Usage: go run bench-fullhd.go FILE[,FILE] URL[,URL] WORKERS COUNT [OFFERED_RPS]")
 	}
 	workers, e := strconv.Atoi(os.Args[3])
 	count, e2 := strconv.Atoi(os.Args[4])
 	if e != nil || e2 != nil || workers < 1 || workers > 2000 || count < workers || count > 10000 {
 		die("Invalid load")
+	}
+	rate := 0
+	if len(os.Args) == 6 {
+		rate, e = strconv.Atoi(os.Args[5])
+		if e != nil || rate < 1 || rate > 10000 {
+			die("Invalid offered rate")
+		}
 	}
 	urls := strings.Split(os.Args[2], ",")
 	for _, s := range urls {
@@ -69,6 +76,7 @@ func main() {
 	results := make([]result, count)
 	var wg sync.WaitGroup
 	gate := make(chan struct{})
+	var started time.Time
 	wg.Add(workers)
 	for w := 0; w < workers; w++ {
 		go func() {
@@ -83,6 +91,13 @@ func main() {
 				}
 				f := fixtures[i%len(fixtures)]
 				start := time.Now()
+				if rate > 0 {
+					// Offered arrivals are independent of response completions. Include scheduling/queue delay.
+					start = started.Add(time.Duration(int64(i) * int64(time.Second) / int64(rate)))
+					if delay := time.Until(start); delay > 0 {
+						time.Sleep(delay)
+					}
+				}
 				r, err := client.Get(urls[i%len(urls)])
 				out := result{}
 				if err == nil {
@@ -99,10 +114,10 @@ func main() {
 			}
 		}()
 	}
-	start := time.Now()
+	started = time.Now()
 	close(gate)
 	wg.Wait()
-	elapsed := time.Since(start).Seconds()
+	elapsed := time.Since(started).Seconds()
 	times := []float64{}
 	busy, failed, under := 0, 0, 0
 	for _, r := range results {
@@ -126,6 +141,15 @@ func main() {
 		return times[i]
 	}
 	ok := len(times)
-	m := map[string]any{"workers": workers, "count": count, "ok": ok, "busy": busy, "failed": failed, "fixtures": len(fixtures), "seconds": elapsed, "reqPerSec": float64(ok) / elapsed, "p95Ms": pct(.95), "p99Ms": pct(.99), "maxMs": pct(1), "under1000": under, "pass": ok == count && under == count && float64(ok)/elapsed >= 2000, "endpoints": len(urls)}
+	m := map[string]any{"workers": workers, "count": count, "ok": ok, "busy": busy, "failed": failed, "fixtures": len(fixtures), "seconds": elapsed, "reqPerSec": float64(ok) / elapsed, "p95Ms": pct(.95), "p99Ms": pct(.99), "maxMs": pct(1), "under1000": under, "pass": ok == count && under == count && float64(ok)/elapsed >= 2000, "endpoints": len(urls), "offeredRps": rate, "arrivalWindowSeconds": func() float64 {
+		if rate == 0 {
+			return 0
+		}
+		return float64(count) / float64(rate)
+	}()}
+	if rate > 0 {
+		m["pacedPass"] = ok == count && under == count
+		m["pass"] = ok == count && under == count && float64(ok)/elapsed >= 2000
+	}
 	json.NewEncoder(os.Stdout).Encode(m)
 }
