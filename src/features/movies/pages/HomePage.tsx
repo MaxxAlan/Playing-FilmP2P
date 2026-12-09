@@ -9,8 +9,10 @@ import Pagination from '../../../shared/components/ui/Pagination.tsx';
 import Hero from '../components/Hero.tsx';
 import type { Movie } from '../model/movie.ts';
 
-const PAGE_SIZE = 18;
-const HERO_ROTATION_INTERVAL = 3999; // 4 seconds
+import { deviceProfile } from '../../../shared/lib/deviceProfile.ts';
+
+const PAGE_SIZE = deviceProfile.pageSize;
+const HERO_ROTATION_INTERVAL = deviceProfile.heroRotationMs;
 
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -24,12 +26,13 @@ const HomePage: React.FC = () => {
   useEffect(() => {
     if (movies.length === 0) return;
 
-    setFeaturedMovie((prev) => prev ?? movies.find((m) => m.id === 1) ?? movies[0]);
+    setFeaturedMovie((prev) => movies.find(m => String(m.id) === String(prev?.id)) ?? movies.find((m) => String(m.id) === '1') ?? movies[0]);
 
     // FIX 2: Chỉ chạy setInterval khi không bị tạm dừng
     let intervalId: NodeJS.Timeout;
-    if (!isHeroPaused) {
+    if (!isHeroPaused && HERO_ROTATION_INTERVAL > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       intervalId = setInterval(() => {
+        if (document.hidden) return;
         const randomIndex = Math.floor(Math.random() * movies.length);
         setFeaturedMovie(movies[randomIndex]);
       }, HERO_ROTATION_INTERVAL);
@@ -85,6 +88,7 @@ const HomePage: React.FC = () => {
 
   return (
     <>
+      <div className="flex items-center justify-end gap-2 pt-3 text-xs text-muted"><span>{movies.length} phim</span><button type="button" className="min-h-11 rounded border border-border px-3" disabled={isLoading} onClick={retry}>Cập nhật danh mục</button></div>
       {/* FIX 3: Truyền prop để Hero có thể điều khiển animation chuyển cảnh */}
       <Hero movie={featuredMovie} key={featuredMovie?.id} onHoverChange={setIsHeroPaused} />
       <section className="py-8">

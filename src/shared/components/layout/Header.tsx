@@ -31,15 +31,15 @@ const Header: React.FC = () => {
           <div className="flex items-center justify-between h-16">
             <Link
               to="/"
-              className="text-2xl font-bold text-foreground transition-colors duration-200 hover:text-link flex items-center gap-2"
+              className="min-w-0 text-lg sm:text-2xl font-bold text-foreground transition-colors duration-200 hover:text-link flex items-center gap-2"
             >
               <span role="img" aria-label="film projector">
                 🎬
               </span>
-              <span>XemPhimOnline</span>
+              <span className="truncate">XemPhimOnline</span>
             </Link>
             <div className="flex items-center gap-4">
-              <nav className="hidden md:flex md:items-center md:space-x-8">
+              <nav className="hidden lg:flex lg:items-center lg:space-x-8">
                 <NavLink to="/" className={navLinkClass}>
                   Trang chủ
                 </NavLink>
@@ -56,10 +56,10 @@ const Header: React.FC = () => {
                   Liên hệ
                 </NavLink>
               </nav>
-              <div className="hidden md:block">
+              <div className="hidden lg:block">
                 <ThemeSwitcher />
               </div>
-              <div className="flex items-center gap-1 md:hidden">
+              <div className="flex items-center gap-1 lg:hidden">
                 <Link
                   to="/search"
                   onClick={closeMenu}
@@ -93,8 +93,8 @@ const Header: React.FC = () => {
       </header>
 
       {/* Mobile Menu Overlay */}
-      <div
-        className={`fixed inset-0 z-[60] bg-background/95 backdrop-blur-lg transition-transform duration-300 ease-in-out md:hidden ${isMenuOpen ? 'translate-x-0' : 'translate-x-full'}`}
+      {isMenuOpen && <div
+        className={`fixed inset-0 z-[60] bg-background/95 backdrop-blur-lg transition-transform duration-300 ease-in-out lg:hidden ${isMenuOpen ? 'translate-x-0' : 'translate-x-full'}`}
         aria-hidden={!isMenuOpen}
       >
         <div className="flex justify-end p-5">
@@ -122,7 +122,7 @@ const Header: React.FC = () => {
         <div className="absolute bottom-10 left-1/2 -translate-x-1/2">
           <ThemeSwitcher />
         </div>
-      </div>
+      </div>}
     </>
   );
 };

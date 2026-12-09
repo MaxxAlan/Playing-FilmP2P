@@ -1,9 +1,11 @@
-﻿import React, { useState } from 'react';
+import { posterSrcSet, selectVariant } from '../../../shared/lib/mediaVariants.ts';
+import { deviceProfile } from '../../../shared/lib/deviceProfile.ts';
+﻿import React, { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Movie } from '../model/movie.ts';
 import StarIcon from '../../../shared/icons/StarIcon.tsx';
 import LazyImage from '../../../shared/components/ui/LazyImage.tsx';
-import TrailerModal from '../../trailers/components/TrailerModal.tsx';
+const TrailerModal = lazy(() => import('../../trailers/components/TrailerModal.tsx'));
 import { movieDetailPath } from '../lib/movieRoutes.ts';
 
 interface HeroProps {
@@ -20,7 +22,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
   if (!movie) {
     return (
       <section
-        className="relative w-full h-[60vh] md:h-[70vh] rounded-2xl overflow-hidden my-8 shadow-2xl bg-gray-200 dark:bg-gray-800 animate-pulse"
+        className="relative w-full min-h-[440px] h-[65svh] md:h-[70vh] rounded-2xl overflow-hidden my-8 shadow-2xl bg-gray-200 dark:bg-gray-800 animate-pulse"
         role="region"
         aria-label="Loading featured movie"
       />
@@ -56,15 +58,17 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
         tabIndex={0}
         role="region"
         aria-label={`Featured movie: ${movie.title}`}
-        className="relative w-full h-[60vh] md:h-[70vh] rounded-2xl overflow-hidden my-8 shadow-2xl group cursor-pointer"
+        className="relative w-full min-h-[440px] h-[65svh] md:h-[70vh] rounded-2xl overflow-hidden my-8 shadow-2xl group cursor-pointer"
       >
         {/* Background Poster */}
         <div className="absolute inset-0">
           <LazyImage
-            src={movie.posterUrl}
+            fallbackSrc={movie.posterUrl} src={selectVariant(movie.posterVariants, deviceProfile.posterWidth) ?? movie.posterUrl} srcSet={posterSrcSet(movie.posterVariants, deviceProfile.posterWidth)} sizes="100vw"
+            loading="eager"
+            fetchPriority="high"
             alt={`Poster for ${movie.title}`}
             className={`w-full h-full object-cover object-center transition-transform duration-[5.999s] ease-linear ${
-              isHovering ? 'scale-105' : 'scale-100 animate-[ken-burns_4s_ease-in-out_infinite]'
+              deviceProfile.heroRotationMs === 0 ? 'scale-100' : isHovering ? 'scale-105' : 'scale-100 motion-safe:animate-[ken-burns_4s_ease-in-out_infinite]'
             }`}
             placeholderClassName="w-full h-full"
           />
@@ -76,7 +80,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
 
         {/* Movie Info Content */}
         <div className="relative z-10 flex flex-col justify-end h-full p-6 md:p-12 text-white">
-          <div className="max-w-2xl animate-[fade-up_0.6s_ease-out]">
+          <div className={`max-w-2xl ${deviceProfile.heroRotationMs > 0 ? 'motion-safe:animate-[fade-up_0.6s_ease-out]' : ''}`}>
             <h1 className="text-xl md:text-3xl lg:text-4xl font-extrabold mb-2 drop-shadow-lg">
               {movie.title}
             </h1>
@@ -99,7 +103,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
               {movie.genre?.slice(0, 3).map((g) => (
                 <span
                   key={g}
-                  className="text-xs md:text-sm backdrop-blur-sm bg-white/20 px-3 py-1.5 rounded-full font-medium"
+                  className="text-xs md:text-sm bg-black/50 md:bg-white/20 md:backdrop-blur-sm px-3 py-1.5 rounded-full font-medium"
                 >
                   {g}
                 </span>
@@ -120,7 +124,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
 
               <button
                 onClick={() => setIsTrailerModalOpen(true)}
-                className="px-6 py-3.5 backdrop-blur-md bg-white/20 hover:bg-white/30 text-white font-semibold rounded-xl border border-white/30 transition-all duration-300 transform hover:scale-105 shadow-lg flex items-center gap-2"
+                className="px-6 py-3.5 bg-black/50 md:bg-white/20 md:backdrop-blur-md hover:bg-white/30 text-white font-semibold rounded-xl border border-white/30 transition-all duration-300 transform hover:scale-105 shadow-lg flex items-center gap-2"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
@@ -144,12 +148,12 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
       </section>
 
       {/* Dynamic YouTube Trailer Modal */}
-      <TrailerModal
+      {isTrailerModalOpen && <Suspense fallback={<p role="status">Đang tải trailer…</p>}><TrailerModal
         movie={movie}
         isOpen={isTrailerModalOpen}
         onClose={() => setIsTrailerModalOpen(false)}
         onWatchNow={handleWatchNow}
-      />
+      /></Suspense>}
     </>
   );
 };

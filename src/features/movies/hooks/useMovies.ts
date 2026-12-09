@@ -17,7 +17,7 @@ export const useMovies = () => {
 
   useEffect(() => {
     let cancelled = false;
-    fetchMovies()
+    fetchMovies(attempt > 0)
       .then((data) => {
         if (!cancelled) {
           setMovies(data);

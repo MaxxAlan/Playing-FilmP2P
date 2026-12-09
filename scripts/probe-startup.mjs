@@ -1,0 +1,42 @@
+import { spawnSync } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
+const [catalogUrl,id,episodeArg] = process.argv.slice(2);
+if (!catalogUrl || !id) throw Error('Usage: probe-startup.mjs LOOPBACK_CATALOG_URL MOVIE_ID [EPISODE]');
+const base = new URL(catalogUrl);
+if (base.protocol!=='http:' || base.hostname!=='127.0.0.1' || base.username || base.password) throw Error('Loopback HTTP only');
+const episode = episodeArg === undefined ? null : Number(episodeArg);
+if (episode !== null && (!Number.isSafeInteger(episode) || episode<1)) throw Error('Invalid episode');
+const began = performance.now(), stages = {};
+async function get(ref,parent,label,max) {
+  const url = new URL(ref,parent);
+  if(url.origin!==base.origin || url.username || url.password || url.hash) throw Error('Cross-origin or invalid media reference');
+  const start=performance.now();
+  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)});
+  if(response.status!==200 || !response.body) throw Error(label+' HTTP '+response.status);
+  const chunks=[];let size=0;
+  for await(const chunk of response.body){size+=chunk.length;if(size>max)throw Error(label+' exceeds limit');chunks.push(Buffer.from(chunk));}
+  stages[label]={ms:performance.now()-start,bytes:size};
+  return {url,body:Buffer.concat(chunks)};
+}
+const cat=await get(base,base,'catalog',4*1024*1024);
+const rows=JSON.parse(cat.body.toString('utf8'));
+if(!Array.isArray(rows))throw Error('Invalid catalog');
+const movie=rows.find(row=>String(row?.id)===id);
+const active=episode===null?movie:movie?.episodes?.[episode-1];
+if(typeof active?.hls?.fullhd!=='string')throw Error('No explicit 1080p source');
+const master=await get(active.hls.fullhd,cat.url,'master',256*1024);
+const lines=master.body.toString('utf8').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+const variants=lines.flatMap((line,i)=>line.startsWith('#EXT-X-STREAM-INF:')?[{line,ref:lines[i+1]}]:[]);
+if(lines[0]!=='#EXTM3U'||variants.length!==1||!/(?:[:,])RESOLUTION=\d+x1080(?:,|$)/.test(variants[0].line)||!variants[0].ref||variants[0].ref.startsWith('#'))throw Error('Expected one 1080p rendition');
+const playlist=await get(variants[0].ref,master.url,'playlist',1024*1024);
+const entries=playlist.body.toString('utf8').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+const first=entries.find(s=>!s.startsWith('#'));
+if(entries[0]!=='#EXTM3U'||!first||!/^seg-\d+\.ts$/.test(first)||entries.some(s=>/^#EXT-X-(KEY|MAP|BYTERANGE)/.test(s)))throw Error('Expected generated unencrypted TS playlist');
+const segment=await get(first,playlist.url,'firstSegment',8*1024*1024);
+const decodeStart=performance.now();
+const result=spawnSync('ffmpeg',['-nostdin','-v','error','-xerror','-threads','2','-f','mpegts','-i','pipe:0','-map','0:v:0','-frames:v','1','-an','-f','framemd5','pipe:1'],{input:segment.body,encoding:'utf8',timeout:10000,maxBuffer:1024*1024});
+if(result.error||result.status!==0)throw Error('First frame decode failed: '+(result.error?.message||result.stderr));
+const dims=result.stdout.match(/^#dimensions 0: (\d+)x(\d+)$/m),frames=result.stdout.split(/\r?\n/).filter(s=>/^\s*0,/.test(s));
+if(!dims||Number(dims[2])!==1080||frames.length!==1)throw Error('First frame is not 1080p');
+const elapsedMs=performance.now()-began;
+console.log(JSON.stringify({stages,decodeMs:performance.now()-decodeStart,elapsedMs,width:Number(dims[1]),height:Number(dims[2]),frameHash:frames[0].split(',').at(-1).trim(),pass:elapsedMs<1000}));

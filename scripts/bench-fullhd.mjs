@@ -1,0 +1,10 @@
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {performance} from 'node:perf_hooks';
+const [file,url,workersArg='64',countArg='2000']=process.argv.slice(2);
+const base=new URL(url);if(base.protocol!=='http:'||base.hostname!=='127.0.0.1')throw Error('Loopback only');
+const workers=Number(workersArg),count=Number(countArg);if(!Number.isInteger(workers)||workers<1||workers>2000||!Number.isInteger(count)||count<workers||count>10000)throw Error('Invalid load');
+const data=await readFile(file),hash=b=>createHash('sha256').update(b).digest('hex'),expected=hash(data);
+let next=0,ok=0,busy=0,failed=0;const times=[],origins={};const started=performance.now();
+await Promise.all(Array.from({length:workers},async()=>{while(next<count){next++;const start=performance.now();try{const res=await fetch(base,{signal:AbortSignal.timeout(15000),redirect:'error',headers:{'Accept-Encoding':'identity'}});const bytes=Buffer.from(await res.arrayBuffer());if(res.status===503){busy++;continue;}if(res.status!==200||bytes.length!==data.length||hash(bytes)!==expected)throw Error('Mismatch');ok++;times.push(performance.now()-start);const origin=res.headers.get('x-media-origin')||'direct';origins[origin]=(origins[origin]||0)+1;}catch{failed++;}}}));
+const seconds=(performance.now()-started)/1000;times.sort((a,b)=>a-b);const p=q=>times.length?Math.round(times[Math.ceil(times.length*q)-1]*100)/100:null;console.log(JSON.stringify({workers,count,ok,busy,failed,segmentBytes:data.length,seconds:+seconds.toFixed(3),reqPerSec:+(ok/seconds).toFixed(2),p95Ms:p(.95),p99Ms:p(.99),maxMs:p(1),under1000:times.filter(t=>t<1000).length,origins,pass:ok===count&&p(1)<1000&&ok/seconds>=2000}));

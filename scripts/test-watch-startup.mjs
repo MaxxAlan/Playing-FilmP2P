@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { isWatchRoute, primeWatchRoute, frameSample } from '../src/shared/lib/watchStartup.ts';
+for (const hash of ['#/movie/123','#/movie/a%20b?episode=3&autoplay=1']) assert.equal(isWatchRoute(hash),true);
+for (const hash of ['#/','#/search?q=movie','/movie/123','#/movie/','#/movie/a/b']) assert.equal(isWatchRoute(hash),false);
+let calls=[];let resolveCatalog;
+const catalog=()=>{calls.push('catalog');return new Promise(r=>resolveCatalog=r);};
+const route=()=>{calls.push('route');return Promise.reject(Error('fixture'));};
+assert.equal(primeWatchRoute('#/',catalog,route),false);assert.deepEqual(calls,[]);
+assert.equal(primeWatchRoute('#/movie/123',catalog,route),true);assert.deepEqual(calls,['catalog','route']);resolveCatalog();
+await new Promise(r=>setImmediate(r));
+calls=[];assert.equal(primeWatchRoute('#/movie/a',()=>{throw Error('sync')},route),true);assert.deepEqual(calls,['route']);await new Promise(r=>setImmediate(r));
+assert.deepEqual(frameSample(700,100,250,1920,1080),{sourceMs:600,playMs:450,width:1920,height:1080,fullHD:true});
+assert.deepEqual(frameSample(700,100,null,1280,720),{sourceMs:600,playMs:null,width:1280,height:720,fullHD:false});
+assert.equal(frameSample(700,100,50,1920,1080).playMs,null);
+assert.equal(frameSample(50,100,null,1920,1080),null);
+assert.equal(frameSample(700,100,null,0,1080),null);
+assert.equal(frameSample(NaN,100,null,1920,1080),null);
+console.log('PASS: route predicates, concurrent prewarm, error handling, first-frame timing and dimensions');

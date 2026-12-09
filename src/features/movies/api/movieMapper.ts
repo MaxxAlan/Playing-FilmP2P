@@ -1,3 +1,4 @@
+import type { MediaVariant } from '../../../shared/lib/mediaVariants.ts';
 import type { Episode, Movie, PlaybackSource, SubtitleTrack } from '../model/movie.ts';
 
 export interface RawSubtitle {
@@ -15,7 +16,9 @@ export type RawSubtitleValue = string | RawSubtitle[];
 
 export interface RawEpisode {
   name: string;
-  driveId: string;
+  driveId?: string;
+  videoVariants?: MediaVariant[];
+  hls?: Partial<Record<'economy' | 'low' | 'phone' | 'tablet' | 'desktop' | 'fullhd', string>>;
   sub?: RawSubtitleValue;
   subtitles?: RawSubtitleValue;
 }
@@ -24,6 +27,9 @@ export interface RawMovie {
   id: string | number;
   title: string;
   poster: string;
+  posterVariants?: MediaVariant[];
+  videoVariants?: MediaVariant[];
+  hls?: Partial<Record<'economy' | 'low' | 'phone' | 'tablet' | 'desktop' | 'fullhd', string>>;
   desc?: string;
   genre?: string[];
   year?: number;
@@ -70,6 +76,9 @@ export const mapMovie = (raw: RawMovie): Movie => ({
   id: raw.id,
   title: raw.title,
   posterUrl: raw.poster,
+  posterVariants: raw.posterVariants,
+  videoVariants: raw.videoVariants,
+  ...(raw.hls ? { hls: raw.hls } : {}),
   summary: raw.desc,
   genre: raw.genre,
   year: raw.year,
@@ -77,6 +86,8 @@ export const mapMovie = (raw: RawMovie): Movie => ({
   episodes: raw.episodes?.map((ep): Episode => ({
     title: ep.name,
     playback: mapPlaybackSource(ep.driveId),
+    ...(ep.videoVariants?.length ? { videoVariants: ep.videoVariants } : {}),
+    ...(ep.hls ? { hls: ep.hls } : {}),
     subtitles: normalizeSubtitles(ep.subtitles ?? ep.sub),
   })),
   trailerUrl: raw.trailerUrl,

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "movieId": "owned-demo",
+      "video": "../media-input/demo.mp4",
+      "poster": "../media-input/demo.png",
+      "authorized": false
+    }
+  ]
+}

@@ -1,48 +1,38 @@
-﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { posterSrcSet, selectVariant } from '../../../shared/lib/mediaVariants.ts';
+import { deviceProfile, initialVideoCap, networkHints } from '../../../shared/lib/deviceProfile.ts';
+import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { useMovies } from '../hooks/useMovies.ts';
 import Spinner from '../../../shared/components/ui/Spinner.tsx';
-import type { Episode } from '../model/movie.ts';
+import { episodeIndex, publicMovieUrl } from '../lib/movieRoutes.ts';
+import { selectPlayback } from '../lib/playbackSelection.ts';
 import RecommendedMovies from '../components/RecommendedMovies.tsx';
 import StarIcon from '../../../shared/icons/StarIcon.tsx';
 import LazyImage from '../../../shared/components/ui/LazyImage.tsx';
-import { useTrailerSearch } from '../../trailers/hooks/useTrailerSearch.ts';
-import { buildYouTubeSearchUrl } from '../../trailers/lib/youtube.ts';
-import TrailerModal from '../../trailers/components/TrailerModal.tsx';
-import TrailerPlayer from '../../trailers/components/TrailerPlayer.tsx';
+const TrailerModal = lazy(() => import('../../trailers/components/TrailerModal.tsx'));
+import ViewerCheck from '../../../shared/components/ui/ViewerCheck.tsx';
 import MoviePlayer from '../components/MoviePlayer.tsx';
 
 const MovieDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const { movies, isLoading, error } = useMovies();
-  const [selectedEpisode, setSelectedEpisode] = useState<Episode | null>(null);
+  const [shareStatus, setShareStatus] = useState('');
+  const [showShareLink, setShowShareLink] = useState(false);
   const [isTrailerModalOpen, setIsTrailerModalOpen] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
 
-  const {
-    trailerId,
-    isLoading: isTrailerLoading,
-    error: trailerError,
-    searchTrailer,
-  } = useTrailerSearch();
 
   const movie = useMemo(() => movies.find((m) => String(m.id) === id), [movies, id]);
 
+  const activeIndex = episodeIndex(searchParams.get('episode'), movie?.episodes?.length ?? 0);
+  const selectedEpisode = movie?.episodes?.[activeIndex];
+  const isAutoplay = searchParams.get('autoplay') === '1' || Boolean((location.state as { autoplay?: boolean } | null)?.autoplay);
+  const shareUrl = movie ? publicMovieUrl(movie.id, selectedEpisode ? activeIndex + 1 : undefined) : '';
+
   useEffect(() => {
     if (movie) {
-      if (movie.episodes && movie.episodes.length > 0) {
-        setSelectedEpisode(movie.episodes[0]);
-      } else {
-        setSelectedEpisode(null);
-      }
-
-      searchTrailer(movie.title, movie.year, movie.trailerUrl);
-
-      const isAutoplay =
-        searchParams.get('autoplay') === '1' ||
-        (location.state as { autoplay?: boolean } | null)?.autoplay;
       if (isAutoplay) {
         const timer = setTimeout(() => {
           const el = document.getElementById('playerContainer') || playerRef.current;
@@ -53,19 +43,17 @@ const MovieDetailPage: React.FC = () => {
         window.scrollTo(0, 0);
       }
     }
-  }, [movie, searchParams, location, searchTrailer]);
+  }, [movie, isAutoplay, activeIndex]);
 
-  const playerSource = useMemo(() => selectedEpisode?.playback ?? movie?.playback, [
-    movie,
-    selectedEpisode,
-  ]);
+  const playerSource = useMemo(() => {
+    const active = selectedEpisode ?? movie;
+    const cap = initialVideoCap(deviceProfile.videoHeight, networkHints());
+    const nativeHls = typeof document !== 'undefined' && Boolean(document.createElement('video').canPlayType('application/vnd.apple.mpegurl'));
+    return selectPlayback(active, cap, nativeHls);
+  }, [movie, selectedEpisode]);
 
-  const activeSubtitles = selectedEpisode?.subtitles?.length
-    ? selectedEpisode.subtitles
-    : movie?.subtitles;
+  const activeSubtitles = selectedEpisode ? selectedEpisode.subtitles : movie?.subtitles;
 
-  const activeTrailerYoutubeId = trailerId;
-  const youtubeSearchUrl = movie ? buildYouTubeSearchUrl(movie.title, movie.year) : '';
 
   if (isLoading) return <Spinner />;
   if (error)
@@ -80,14 +68,27 @@ const MovieDetailPage: React.FC = () => {
   return (
     <div className="py-8">
       <div id="playerContainer" ref={playerRef} className="w-full scroll-mt-24">
-        <MoviePlayer source={playerSource} title={movie.title} subtitles={activeSubtitles} />
+        <MoviePlayer key={`${movie.id}-${activeIndex}`} source={playerSource} title={movie.title} subtitles={activeSubtitles} autoPlay={isAutoplay && !networkHints()?.saveData} />
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" className="min-h-11 rounded-lg border border-border bg-input px-4 text-sm" onClick={async () => {
+            setShowShareLink(true);
+            try { await navigator.clipboard.writeText(shareUrl); setShareStatus('Đã sao chép link xem phim'); }
+            catch { setShareStatus('Sao chép đường dẫn bên dưới'); }
+          }}>Chia sẻ link xem phim</button>
+          <span role="status" className="text-sm text-muted">{shareStatus}</span>
+          {showShareLink && <input aria-label="Link xem phim công khai" className="w-full rounded border border-border bg-input p-2 text-sm" readOnly value={shareUrl} onFocus={event => event.currentTarget.select()} />}
+        </div>
       </div>
 
+      <ViewerCheck />
       <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mt-8">
         <div className="md:col-span-3 lg:col-span-2">
           <LazyImage
             placeholderClassName="aspect-[2/3] w-full rounded-lg shadow-lg"
-            src={movie.posterUrl}
+            fallbackSrc={movie.posterUrl}
+            src={selectVariant(movie.posterVariants, deviceProfile.posterWidth) ?? movie.posterUrl}
+            srcSet={posterSrcSet(movie.posterVariants, deviceProfile.posterWidth)}
+            sizes="(max-width: 767px) 80vw, 25vw"
             alt={`Poster for ${movie.title}`}
             className="object-cover rounded-lg"
           />
@@ -123,11 +124,14 @@ const MovieDetailPage: React.FC = () => {
               <button
                 key={`${ep.title}-${index}`}
                 onClick={() => {
-                  setSelectedEpisode(ep);
+                  const params = new URLSearchParams(searchParams);
+                  params.set('episode', String(index + 1));
+                  params.set('autoplay', '1');
+                  setSearchParams(params);
                   scrollToPlayer();
                 }}
-                className={`px-4 py-2 rounded-md text-sm font-medium border transition-colors ${
-                  selectedEpisode === ep
+                className={`min-h-11 px-4 py-2 rounded-md text-sm font-medium border transition-colors ${
+                  activeIndex === index
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-input border-border hover:border-primary hover:text-link'
                 }`}
@@ -145,7 +149,7 @@ const MovieDetailPage: React.FC = () => {
           <h3 className="text-xl font-semibold text-foreground">Trailer Phim</h3>
           <button
             onClick={() => setIsTrailerModalOpen(true)}
-            className="text-xs md:text-sm px-4 py-2 bg-input hover:bg-border text-foreground rounded-lg border border-border transition flex items-center gap-2"
+            className="min-h-11 text-xs md:text-sm px-4 py-2 bg-input hover:bg-border text-foreground rounded-lg border border-border transition flex items-center gap-2"
           >
             <svg className="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 24 24">
               <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
@@ -154,20 +158,13 @@ const MovieDetailPage: React.FC = () => {
           </button>
         </div>
 
-        <TrailerPlayer
-          videoId={activeTrailerYoutubeId}
-          title={movie.title}
-          isLoading={isTrailerLoading}
-          error={trailerError}
-          searchUrl={youtubeSearchUrl}
-          containerClassName="max-w-2xl mx-auto"
-        />
+        <p className="text-sm text-muted">Trailer chỉ tải khi bạn mở danh sách.</p>
       </div>
 
       <RecommendedMovies currentMovie={movie} movies={movies} />
 
       {/* Trailer Modal */}
-      <TrailerModal
+      {isTrailerModalOpen && <Suspense fallback={<p role="status">Đang tải trailer…</p>}><TrailerModal
         movie={movie}
         isOpen={isTrailerModalOpen}
         onClose={() => setIsTrailerModalOpen(false)}
@@ -175,7 +172,7 @@ const MovieDetailPage: React.FC = () => {
           setIsTrailerModalOpen(false);
           scrollToPlayer();
         }}
-      />
+      /></Suspense>}
     </div>
   );
 };
