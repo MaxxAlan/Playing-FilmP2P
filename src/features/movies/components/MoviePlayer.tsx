@@ -1,5 +1,5 @@
 import { deviceKind, networkHints } from '../../../shared/lib/deviceProfile.ts';
-import { getPlaybackEngine, hlsBufferPolicy, isHlsUrl } from '../lib/hlsPolicy.ts';
+import { getPlaybackEngine, hlsBufferPolicy, isHlsUrl, shouldDeferPlayback } from '../lib/hlsPolicy.ts';
 import { recordMetric } from '../../../shared/lib/performance.ts';
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlaybackSource, SubtitleTrack } from '../model/movie.ts';
@@ -32,7 +32,7 @@ const DIRECT_VIDEO_PATTERN = /\.(mp4|webm|ogg|m3u8)(?:[?#]|$)/i;
 
 const isPortrait = () => window.matchMedia('(orientation: portrait)').matches;
 
-const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = [], autoPlay = false }) => {
+const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = [], autoPlay = false }) => {
   const containerRef = useRef<WebkitElement>(null);
   const videoRef = useRef<IOSVideoElement>(null);
   const startedAt = useRef(performance.now());
@@ -420,6 +420,20 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
       </div>
     </div>
   );
+};
+
+const MoviePlayer: React.FC<MoviePlayerProps> = (props) => {
+  const [started, setStarted] = useState(false);
+  if (props.source && shouldDeferPlayback(deviceKind, Boolean(props.autoPlay || started))) {
+    return (
+      <div className="flex aspect-video items-center justify-center rounded-xl bg-black p-4">
+        <button type="button" className="min-h-11 rounded-lg bg-primary px-5 py-3 font-bold text-primary-foreground" onClick={() => setStarted(true)}>
+          Xem phim
+        </button>
+      </div>
+    );
+  }
+  return <ActiveMoviePlayer {...props} autoPlay={Boolean(props.autoPlay || started)} />;
 };
 
 export default MoviePlayer;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPlaybackEngine, hlsBufferPolicy, isHlsUrl } from '../src/features/movies/lib/hlsPolicy';
+import { getPlaybackEngine, hlsBufferPolicy, isHlsUrl, shouldDeferPlayback } from '../src/features/movies/lib/hlsPolicy';
 describe('browser streaming policy', () => {
   it('prefers native Safari playback and uses MSE otherwise', () => {
     expect(getPlaybackEngine(true, true)).toBe('native');
@@ -10,7 +10,19 @@ describe('browser streaming policy', () => {
   it('bounds the mobile buffer and honors data saving', () => {
     expect(hlsBufferPolicy('phone').maxMaxBufferLength).toBe(24);
     expect(hlsBufferPolicy('tablet').backBufferLength).toBe(8);
+    expect(hlsBufferPolicy('tablet').maxBufferLength).toBe(18);
+    expect(hlsBufferPolicy('tablet').maxBufferSize).toBe(24*1024*1024);
+    expect(hlsBufferPolicy('phone', true).maxBufferLength).toBe(8);
     expect(hlsBufferPolicy('desktop').maxMaxBufferLength).toBe(60);
     expect(hlsBufferPolicy('desktop', true).maxBufferSize).toBe(16*1024*1024);
+  });
+});
+
+describe('deferred media', () => {
+  it('does not mount a mobile player without watch intent', () => {
+    expect(shouldDeferPlayback('phone',false)).toBe(true);
+    expect(shouldDeferPlayback('tablet',false)).toBe(true);
+    expect(shouldDeferPlayback('phone',true)).toBe(false);
+    expect(shouldDeferPlayback('desktop',false)).toBe(false);
   });
 });

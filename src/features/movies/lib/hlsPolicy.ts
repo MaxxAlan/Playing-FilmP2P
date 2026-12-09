@@ -4,13 +4,15 @@ export function hlsBufferPolicy(device: DeviceProfile, saveData = false) {
   const compact = device !== 'desktop' || saveData;
   return {
     enableWorker: true, capLevelToPlayerSize: true, startLevel: -1,
-    maxBufferLength: compact ? 12 : 30,
-    maxMaxBufferLength: compact ? 24 : 60,
+    maxBufferLength: saveData ? 8 : device === 'phone' ? 12 : device === 'tablet' ? 18 : 30,
+    maxMaxBufferLength: saveData ? 16 : device === 'phone' ? 24 : device === 'tablet' ? 36 : 60,
     backBufferLength: compact ? 8 : 30,
-    maxBufferSize: (compact ? 16 : 40) * 1024 * 1024,
+    maxBufferSize: (saveData || device === 'phone' ? 16 : device === 'tablet' ? 24 : 40) * 1024 * 1024,
     abrEwmaDefaultEstimate: saveData ? 500000 : compact ? 1200000 : 2500000,
   };
 }
 export function getPlaybackEngine(hls: boolean, nativeHls: boolean): 'native' | 'mse' {
   return hls && !nativeHls ? 'mse' : 'native';
 }
+
+export const shouldDeferPlayback = (device: DeviceProfile, watchIntent: boolean): boolean => device !== 'desktop' && !watchIntent;

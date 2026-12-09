@@ -1,52 +1,72 @@
 import { createServer, request, Agent } from 'node:http';
 import { request as secureRequest, Agent as SecureAgent } from 'node:https';
-
 const upstreams = (process.env.MEDIA_UPSTREAMS || 'http://127.0.0.1:8081,http://127.0.0.1:8082').split(',').map(value => new URL(value.trim()));
-if (upstreams.some(url => !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.pathname !== '/' || url.search || url.hash)) throw new Error('Invalid upstream origin');
-const socketLimit = Number(process.env.MEDIA_MAX_SOCKETS || 64);
-if (!Number.isInteger(socketLimit) || socketLimit < 1 || socketLimit > 1024) throw new Error('Invalid MEDIA_MAX_SOCKETS');
-const options = {keepAlive: true, maxSockets: socketLimit, maxFreeSockets: Math.min(8,socketLimit), timeout: 30000};
-const agents = {http: new Agent(options), https: new SecureAgent(options)};
-let cursor = 0;
-const unavailableUntil = upstreams.map(() => 0);
-const cooldown = Number(process.env.MEDIA_COOLDOWN_MS || 10000);
-const forward = ['range','if-range','if-none-match','if-modified-since','accept-encoding','origin','access-control-request-method','access-control-request-headers'];
-const responseHeaders = ['content-type','content-length','content-range','content-encoding','accept-ranges','etag','last-modified','cache-control','vary','access-control-allow-origin','access-control-allow-methods','access-control-allow-headers','access-control-expose-headers','timing-allow-origin','x-content-type-options'];
-const server = createServer((req, res) => {
-  if (!['GET','HEAD','OPTIONS'].includes(req.method)) {res.writeHead(405,{Allow:'GET, HEAD, OPTIONS'});res.end();return;}
-  if (!req.url?.startsWith('/') || req.url.startsWith('//')) {res.writeHead(400);res.end();return;}
-  const first = cursor++ % upstreams.length;
-  const order = upstreams.map((_, offset) => (first + offset) % upstreams.length);
-  const healthy = order.filter(index => unavailableUntil[index] <= Date.now());
-  const candidates = healthy.length ? healthy : order;
-  let active;
-  let incoming;
-  res.on('close', () => {if(!res.writableFinished){active?.destroy();incoming?.destroy();}});
-  const tryOrigin = (attempt) => {
-    if (res.destroyed) return;
-    if (attempt >= candidates.length) {res.writeHead(503,{'Retry-After':'2','Content-Type':'text/plain'});res.end('Media origins unavailable');return;}
-    const index = candidates[attempt];
-    const origin = upstreams[index];
-    const headers = Object.fromEntries(forward.filter(key => req.headers[key] !== undefined).map(key => [key,req.headers[key]]));
-    let settled = false;
-    const retry = (unavailable = true) => { if (settled || res.destroyed) return; settled = true; clearTimeout(timer); if (unavailable) unavailableUntil[index] = Date.now() + cooldown; tryOrigin(attempt + 1); };
-    const transport = origin.protocol === 'https:' ? secureRequest : request;
-    const call = transport(origin,{path:req.url,method:req.method,headers,agent:origin.protocol === 'https:' ? agents.https : agents.http},up => {
-      clearTimeout(timer);
-      if (settled || res.destroyed) {up.destroy();return;}
-      if ((up.statusCode ?? 502) >= 500 || (up.statusCode === 404 && attempt + 1 < candidates.length)) {up.destroy();retry(up.statusCode !== 404);return;}
-      unavailableUntil[index] = 0;
-      settled = true; incoming = up;
-      const out = Object.fromEntries(responseHeaders.filter(key => up.headers[key] !== undefined).map(key => [key,up.headers[key]]));
-      res.writeHead(up.statusCode ?? 502,{...out,'X-Media-Origin':String(index+1)});
-      up.on('error',()=>res.destroy());up.pipe(res);
-    });
-    active = call;
-    const timer = setTimeout(()=>{call.destroy();retry();},Number(process.env.MEDIA_CONNECT_TIMEOUT_MS || 1500));
-    call.on('error', () => retry());
-    call.end();
+if (upstreams.some(url => !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) || new Set(upstreams.map(u=>u.origin)).size!==upstreams.length) throw new Error('Invalid or duplicate upstream origin');
+function positive(name, fallback, max) {
+  const n=Number(process.env[name]??fallback);
+  if(!Number.isInteger(n)||n<1||n>max)throw new Error('Invalid '+name);
+  return n;
+}
+const socketLimit=positive('MEDIA_MAX_SOCKETS',64,1024);
+const cooldown=positive('MEDIA_COOLDOWN_MS',10000,600000);
+const timeout=positive('MEDIA_CONNECT_TIMEOUT_MS',1500,120000);
+const cors=process.env.MEDIA_CORS_ORIGIN||'*';
+const options={keepAlive:true,maxSockets:socketLimit,maxFreeSockets:Math.min(8,socketLimit),timeout:30000};
+const agents={http:new Agent(options),https:new SecureAgent(options)};
+const activeCount=upstreams.map(()=>0), unavailableUntil=upstreams.map(()=>0);
+let cursor=0;
+const forward=['range','if-range','if-none-match','if-modified-since','accept-encoding','origin','access-control-request-method','access-control-request-headers'];
+const responseHeaders=['content-type','content-length','content-range','content-encoding','accept-ranges','etag','last-modified','cache-control','vary','access-control-allow-origin','access-control-allow-methods','access-control-allow-headers','access-control-expose-headers','timing-allow-origin','x-content-type-options'];
+const server=createServer((req,res)=>{
+  if(!['GET','HEAD','OPTIONS'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD, OPTIONS'});res.end();return;}
+  if(!req.url?.startsWith('/')||req.url.startsWith('//')){res.writeHead(400);res.end();return;}
+  const first=cursor++%upstreams.length, tried=new Set();
+  let cancel=()=>{};
+  res.once('close',()=>cancel());
+  const unavailable=()=>{
+    if(res.destroyed||res.headersSent)return;
+    res.writeHead(503,{'Retry-After':'2','Cache-Control':'no-store','Content-Type':'text/plain','Access-Control-Allow-Origin':cors,'Access-Control-Expose-Headers':'Retry-After'});res.end('Media origins busy or unavailable');
   };
-  tryOrigin(0);
+  function next(){
+    if(res.destroyed)return;
+    const order=upstreams.map((_,offset)=>(first+offset)%upstreams.length).filter(i=>!tried.has(i));
+    const healthy=order.filter(i=>unavailableUntil[i]<=Date.now());
+    const eligible=(healthy.length?healthy:order).filter(i=>activeCount[i]<socketLimit);
+    if(!eligible.length){unavailable();return;}
+    // Prefer the least busy healthy origin, with round robin ties.
+    const index=eligible.reduce((best,i)=>activeCount[i]<activeCount[best]?i:best);
+    tried.add(index);activeCount[index]++;
+    const origin=upstreams[index];
+    const headers=Object.fromEntries(forward.filter(k=>req.headers[k]!==undefined).map(k=>[k,req.headers[k]]));
+    let released=false,settled=false,streaming=false,incoming,timer,call;
+    const release=()=>{if(!released){released=true;activeCount[index]--;}};
+    cancel=()=>{settled=true;clearTimeout(timer);release();if(!res.writableFinished){call?.destroy();incoming?.destroy();}};
+    function retry(mark=true){
+      if(settled)return;
+      settled=true;clearTimeout(timer);release();
+      if(mark)unavailableUntil[index]=Date.now()+cooldown;
+      call?.destroy();incoming?.destroy();
+      if(!res.destroyed)next();
+    }
+    const transport=origin.protocol==='https:'?secureRequest:request;
+    call=transport(origin,{path:req.url,method:req.method,headers,agent:origin.protocol==='https:'?agents.https:agents.http},up=>{
+      incoming=up;clearTimeout(timer);
+      if(settled||res.destroyed){up.destroy();release();return;}
+      const status=up.statusCode??502;
+      if(status>=500){retry();return;}
+      if(status===404&&order.some(i=>i!==index&&!tried.has(i)&&activeCount[i]<socketLimit&&unavailableUntil[i]<=Date.now())){retry(false);return;}
+      settled=true;streaming=true;unavailableUntil[index]=0;
+      const out=Object.fromEntries(responseHeaders.filter(k=>up.headers[k]!==undefined).map(k=>[k,up.headers[k]]));
+      res.writeHead(status,{...out,'X-Media-Origin':String(index+1)});
+      up.once('end',release);up.once('close',release);
+      up.once('error',()=>{release();res.destroy();});
+      up.pipe(res);
+    });
+    timer=setTimeout(()=>retry(),timeout);
+    call.on('error',()=>{if(!settled)retry();else if(streaming&&!res.writableFinished){release();res.destroy();}});
+    call.end();
+  }
+  next();
 });
 server.on('close',()=>{agents.http.destroy();agents.https.destroy();});
 server.listen(Number(process.env.MEDIA_GATEWAY_PORT || 8080),process.env.MEDIA_HOST || '127.0.0.1',()=>console.log(server.address()));
