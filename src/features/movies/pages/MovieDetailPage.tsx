@@ -48,7 +48,7 @@ const MovieDetailPage: React.FC = () => {
     const active = selectedEpisode ?? movie;
     const cap = initialVideoCap(deviceProfile.videoHeight, networkHints());
     const mp4 = selectVariant(active?.videoVariants, cap);
-    const playlist = active?.hls?.[cap <= 480 ? 'phone' : deviceKind];
+    const playlist = cap <= 360 ? active?.hls?.low ?? (!mp4 ? active?.hls?.phone : undefined) : active?.hls?.[cap <= 480 ? 'phone' : deviceKind];
     return playlist ? { kind: 'direct' as const, url: playlist, format: 'hls' as const, ...(mp4 ? { fallbackUrl: mp4 } : {}) } :
       mp4 ? { kind: 'direct' as const, url: mp4, format: 'video' as const } : active?.playback;
   }, [movie, selectedEpisode]);

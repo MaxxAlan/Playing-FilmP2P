@@ -38,6 +38,8 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   const startedAt = useRef(performance.now());
   const firstReady = useRef(false);
   const firstFrame = useRef(false);
+  const playRequestedAt = useRef<number | null>(null);
+  const resumeAt = useRef(0);
   const stallAt = useRef<number | null>(null);
   const [isLoading, setIsLoading] = useState(Boolean(source));
   const [isSlow, setIsSlow] = useState(false);
@@ -68,6 +70,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     startedAt.current = performance.now();
     firstReady.current = false;
     firstFrame.current = false;
+    playRequestedAt.current = null;
     stallAt.current = null;
     setIsLoading(Boolean(source));
     setIsSlow(false);
@@ -84,6 +87,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
       if (disposed) return;
       if (source?.kind === 'direct' && source.fallbackUrl && videoUrl === source.url) {
         recordMetric('video.hls_fallback', 1, 'count');
+        resumeAt.current = videoRef.current?.currentTime ?? 0;
         setFailedHlsUrl(source.url);
       } else {
         setIsLoading(false);
@@ -119,6 +123,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     const timer = window.setTimeout(() => {
       if (source.kind === 'direct' && source.fallbackUrl && videoUrl === source.url && !firstReady.current) {
         recordMetric('video.hls_timeout_fallback', 1, 'count');
+        resumeAt.current = videoRef.current?.currentTime ?? 0;
         setFailedHlsUrl(source.url);
         return;
       }
@@ -266,9 +271,16 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               autoPlay={autoPlay}
               playsInline
               preload="metadata"
+              onLoadedMetadata={(event) => {
+                if (resumeAt.current > 0 && Number.isFinite(event.currentTarget.duration)) {
+                  event.currentTarget.currentTime = Math.min(resumeAt.current, Math.max(0,event.currentTarget.duration - 0.1));
+                  resumeAt.current = 0;
+                }
+              }}
+              onPlay={() => { if (playRequestedAt.current === null) playRequestedAt.current = performance.now(); }}
               onCanPlay={markReady}
               onWaiting={() => {
-                if (firstReady.current && stallAt.current === null) stallAt.current = performance.now();
+                if (firstReady.current && !videoRef.current?.paused && !videoRef.current?.seeking && stallAt.current === null) stallAt.current = performance.now();
                 setIsSlow(false);
                 setIsLoading(true);
               }}
@@ -278,13 +290,19 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
                 if (!firstFrame.current && video && typeof video.requestVideoFrameCallback === 'function') {
                   firstFrame.current = true;
                   const start = startedAt.current;
-                  video.requestVideoFrameCallback(() => recordMetric('video.frame_after_source_ms', performance.now() - start));
+                  const playStart = playRequestedAt.current;
+                  video.requestVideoFrameCallback(() => {
+                    if (videoRef.current !== video) return;
+                    recordMetric('video.frame_after_source_ms', performance.now() - start);
+                    if (playStart !== null) recordMetric('video.frame_after_play_ms', performance.now() - playStart);
+                  });
                 }
               }}
               onError={() => {
                 if (source.kind === 'direct' && source.fallbackUrl && videoUrl === source.url) {
                   recordMetric('video.hls_fallback', 1, 'count');
-                  setFailedHlsUrl(source.url);
+                  resumeAt.current = videoRef.current?.currentTime ?? 0;
+        setFailedHlsUrl(source.url);
                   return;
                 }
                 setIsLoading(false);

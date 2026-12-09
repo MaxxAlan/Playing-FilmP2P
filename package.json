@@ -34,7 +34,8 @@
     "storage:gateway": "node scripts/media-gateway.mjs",
     "storage:dual": "node scripts/start-dual-storage.mjs",
     "build:public": "node scripts/build-public.mjs",
-    "storage:verify": "node scripts/verify-mirrors.mjs"
+    "storage:verify": "node scripts/verify-mirrors.mjs",
+    "storage:audit": "node scripts/audit-catalog.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
