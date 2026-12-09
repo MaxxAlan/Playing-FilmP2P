@@ -48,7 +48,9 @@ const MovieDetailPage: React.FC = () => {
   }, [movie, searchParams, location]);
 
   const playerSource = useMemo(() => {
-    const active = selectedEpisode ?? movie;
+    const active = movie?.episodes?.includes(selectedEpisode as Episode)
+      ? selectedEpisode
+      : movie?.episodes?.[0] ?? movie;
     const url = selectVariant(active?.videoVariants, deviceProfile.videoHeight);
     return url ? { kind: 'direct' as const, url } : active?.playback;
   }, [movie, selectedEpisode]);
@@ -117,7 +119,7 @@ const MovieDetailPage: React.FC = () => {
                   setSelectedEpisode(ep);
                   scrollToPlayer();
                 }}
-                className={`px-4 py-2 rounded-md text-sm font-medium border transition-colors ${
+                className={`min-h-11 px-4 py-2 rounded-md text-sm font-medium border transition-colors ${
                   selectedEpisode === ep
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-input border-border hover:border-primary hover:text-link'

@@ -159,7 +159,9 @@ const TrailerModal: React.FC<TrailerModalProps> = ({ movie, isOpen, onClose, onW
         {/* Modal Main Content Container */}
         <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
           {/* Top 1 / Active Video Player */}
-          <TrailerPlayer
+          {!currentVideoId && trailers.length > 0 && !isLoading ? (
+            <p className="rounded-xl border border-border p-4 text-sm text-foreground">Chọn trailer bên dưới để phát. Kết quả tìm kiếm YouTube chưa được xác minh.</p>
+          ) : <TrailerPlayer
             videoId={currentVideoId}
             title={movie.title}
             isLoading={isLoading}
@@ -168,7 +170,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({ movie, isOpen, onClose, onW
             note="Web sẽ không tự phát video ngẫu nhiên không liên quan."
             loadingLabel={`Đang truy vấn YouTube cho trailer phim ${movie.title}...`}
             containerClassName="w-full mx-auto"
-          />
+          />}
 
           {error && !isLoading && (
             <p className="text-xs text-amber-400 text-center" role="status">
@@ -202,7 +204,8 @@ const TrailerModal: React.FC<TrailerModalProps> = ({ movie, isOpen, onClose, onW
                   {trailers.map((video) => {
                     const isActive = activeTrailer?.id === video.id;
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={video.id}
                         onClick={() => handleSelectVideo(video)}
                         className={`flex gap-3 p-2.5 rounded-xl border cursor-pointer transition-all duration-200 ${
@@ -243,7 +246,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({ movie, isOpen, onClose, onW
                             {video.title}
                           </p>
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>

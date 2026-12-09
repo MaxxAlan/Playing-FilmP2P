@@ -21,7 +21,8 @@
     "build:phone": "vite build --mode phone",
     "build:tablet": "vite build --mode tablet",
     "build:desktop": "vite build --mode desktop",
-    "build:devices": "npm run build:phone && npm run build:tablet && npm run build:desktop"
+    "build:devices": "npm run build:phone && npm run build:tablet && npm run build:desktop",
+    "storage:serve": "node scripts/media-origin.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

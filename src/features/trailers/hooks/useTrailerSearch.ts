@@ -21,6 +21,7 @@ export const useTrailerSearch = () => {
       const configured = getConfiguredTrailer(query, trailerUrl);
       if (configured.length > 0) {
         requestIdRef.current += 1;
+        currentSearchRef.current = null;
         setTrailers(configured);
         setActiveTrailer(configured[0]);
         setError(null);
@@ -33,6 +34,7 @@ export const useTrailerSearch = () => {
 
       if (!youtubeApiKey) {
         requestIdRef.current += 1;
+        currentSearchRef.current = null;
         setTrailers([]);
         setActiveTrailer(null);
         setError('Phim này chưa có trailer được xác minh trong dữ liệu.');
@@ -48,7 +50,7 @@ export const useTrailerSearch = () => {
         currentSearchRef.current = null;
         setIsLoading(false);
         setTrailers(cached);
-        setActiveTrailer(cached[0] || null);
+        setActiveTrailer(null);
         setError(cached.length > 0 ? null : 'Không tìm thấy trailer phù hợp.');
         return;
       }
@@ -78,7 +80,7 @@ export const useTrailerSearch = () => {
         }
       } finally {
         if (requestId === requestIdRef.current) setIsLoading(false);
-        if (currentSearchRef.current === searchQuery) currentSearchRef.current = null;
+        if (requestId === requestIdRef.current) currentSearchRef.current = null;
       }
     },
     [youtubeApiKey],

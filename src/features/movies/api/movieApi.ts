@@ -1,3 +1,4 @@
+import { recordMetric } from '../../../shared/lib/performance.ts';
 import type { Movie } from '../model/movie.ts';
 import { mapMovie, type RawMovie } from './movieMapper.ts';
 
@@ -11,6 +12,7 @@ export const fetchMovies = (): Promise<Movie[]> => {
   if (cachedMovies !== null) return Promise.resolve(cachedMovies);
   if (!moviesPromise) {
     moviesPromise = (async () => {
+      const started = performance.now();
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
       try {
@@ -23,6 +25,7 @@ export const fetchMovies = (): Promise<Movie[]> => {
           throw new Error('Dữ liệu danh sách phim không hợp lệ.');
         }
         cachedMovies = (rawData as RawMovie[]).map(mapMovie);
+        recordMetric('catalog.total_ms', performance.now() - started);
         return cachedMovies;
       } catch (error) {
         if (controller.signal.aborted) {
