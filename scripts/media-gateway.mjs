@@ -68,7 +68,9 @@ const server=createServer((req,res)=>{
       up.once('error',()=>{release();res.destroy();});
       up.setTimeout(bodyTimeout,()=>{
         // Headers are committed: never concatenate bytes from another origin.
-        unavailableUntil[index]=Date.now()+cooldown;
+        // A paused upstream can be caused by a blocked downstream socket,
+        // not an unhealthy origin. Close the slow transfer without quarantining it.
+        if (!res.writableNeedDrain && !up.isPaused()) unavailableUntil[index]=Date.now()+cooldown;
         release();up.destroy();res.destroy();
       });
       up.pipe(res);
