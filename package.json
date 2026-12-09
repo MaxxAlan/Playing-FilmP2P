@@ -55,7 +55,8 @@
     "storage:test-byte-balance": "node scripts/test-byte-balance.mjs",
     "storage:bench-fullhd": "node scripts/bench-fullhd.mjs",
     "storage:test-gateway-segment-cache": "node scripts/test-gateway-segment-cache.mjs",
-    "storage:test-coalesce": "node scripts/test-coalesce.mjs"
+    "storage:test-coalesce": "node scripts/test-coalesce.mjs",
+    "test:watch-startup": "node --experimental-strip-types scripts/test-watch-startup.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

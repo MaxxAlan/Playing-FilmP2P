@@ -1,5 +1,6 @@
 import { deviceKind, networkHints, constrainedDevice } from '../../../shared/lib/deviceProfile.ts';
 import { getPlaybackEngine, highestStartLevel, hlsBufferPolicy, isHlsUrl, shouldDeferPlayback } from '../lib/hlsPolicy.ts';
+import { frameSample } from '../../../shared/lib/watchStartup.ts';
 import { recordMetric } from '../../../shared/lib/performance.ts';
 import { captureResume, resumePosition, type ResumeState } from '../lib/playbackSelection.ts';
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,6 +11,7 @@ interface MoviePlayerProps {
   title: string;
   subtitles?: SubtitleTrack[];
   autoPlay?: boolean;
+  watchRequestedAt?: number;
 }
 
 type WebkitElement = HTMLDivElement & {
@@ -33,7 +35,7 @@ const DIRECT_VIDEO_PATTERN = /\.(mp4|webm|ogg|m3u8)(?:[?#]|$)/i;
 
 const isPortrait = () => window.matchMedia('(orientation: portrait)').matches;
 
-const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = [], autoPlay = false }) => {
+const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = [], autoPlay = false, watchRequestedAt }) => {
   const containerRef = useRef<WebkitElement>(null);
   const videoRef = useRef<IOSVideoElement>(null);
   const startedAt = useRef(performance.now());
@@ -305,10 +307,18 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
                   firstFrame.current = true;
                   const start = startedAt.current;
                   const playStart = playRequestedAt.current;
-                  video.requestVideoFrameCallback(() => {
+                  video.requestVideoFrameCallback((now, metadata) => {
                     if (videoRef.current !== video) return;
-                    recordMetric('video.frame_after_source_ms', performance.now() - start);
-                    if (playStart !== null) recordMetric('video.frame_after_play_ms', performance.now() - playStart);
+                    const sample = frameSample(now, start, playStart, metadata.width, metadata.height);
+                    if (!sample) return;
+                    recordMetric('video.frame_after_source_ms', sample.sourceMs);
+                    if (sample.playMs !== null) recordMetric('video.frame_after_play_ms', sample.playMs);
+                    recordMetric('video.first_frame_width', sample.width, 'px');
+                    recordMetric('video.first_frame_height', sample.height, 'px');
+                    recordMetric('video.first_frame_fullhd', Number(sample.fullHD), 'count');
+                    if (watchRequestedAt !== undefined && now >= watchRequestedAt) {
+                      recordMetric('video.frame_after_watch_click_ms', now - watchRequestedAt);
+                    }
                   });
                 }
               }}
@@ -437,17 +447,17 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
 };
 
 const MoviePlayer: React.FC<MoviePlayerProps> = (props) => {
-  const [started, setStarted] = useState(false);
-  if (props.source && shouldDeferPlayback(deviceKind, Boolean(props.autoPlay || started))) {
+  const [started, setStarted] = useState<number | null>(null);
+  if (props.source && shouldDeferPlayback(deviceKind, Boolean(props.autoPlay || started !== null))) {
     return (
       <div className="flex aspect-video items-center justify-center rounded-xl bg-black p-4">
-        <button type="button" className="min-h-11 rounded-lg bg-primary px-5 py-3 font-bold text-primary-foreground" onClick={() => setStarted(true)}>
+        <button type="button" className="min-h-11 rounded-lg bg-primary px-5 py-3 font-bold text-primary-foreground" onClick={() => setStarted(performance.now())}>
           Xem phim
         </button>
       </div>
     );
   }
-  return <ActiveMoviePlayer {...props} autoPlay={Boolean(props.autoPlay || started)} />;
+  return <ActiveMoviePlayer {...props} autoPlay={Boolean(props.autoPlay || started !== null)} watchRequestedAt={started ?? props.watchRequestedAt} />;
 };
 
 export default MoviePlayer;
