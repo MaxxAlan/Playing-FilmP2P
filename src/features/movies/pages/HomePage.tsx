@@ -14,7 +14,7 @@ const HERO_ROTATION_INTERVAL = 3999; // 4 seconds
 
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
-  const { movies, isLoading, error } = useMovies();
+  const { movies, isLoading, error, retry } = useMovies();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [featuredMovie, setFeaturedMovie] = useState<Movie | undefined>();
@@ -67,7 +67,21 @@ const HomePage: React.FC = () => {
     }
   };
 
-  if (error) return <p className="text-center text-red-500 mt-10">Error: {error.message}</p>;
+  if (error) {
+    return (
+      <section role="alert" className="mx-auto max-w-md space-y-4 py-16 text-center">
+        <h1 className="text-xl font-semibold text-foreground">Không tải được danh sách phim</h1>
+        <p className="text-muted">{error.message}</p>
+        <button
+          type="button"
+          onClick={retry}
+          className="min-h-11 rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground"
+        >
+          Thử lại
+        </button>
+      </section>
+    );
+  }
 
   return (
     <>

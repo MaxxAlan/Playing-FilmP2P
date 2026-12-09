@@ -7,6 +7,14 @@ export const useMovies = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = () => {
+    setError(null);
+    setIsLoading(true);
+    setAttempt((value) => value + 1);
+  };
+
   useEffect(() => {
     let cancelled = false;
     fetchMovies()
@@ -25,7 +33,7 @@ export const useMovies = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
-  return { movies, isLoading, error };
+  return { movies, isLoading, error, retry };
 };
