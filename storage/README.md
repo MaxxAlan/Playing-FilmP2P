@@ -33,3 +33,6 @@ Set MEDIA_PAYLOAD_CACHE_MIB=16 on each origin together with MEDIA_IMMUTABLE_RELE
 
 ### Diverse fixture benchmark
 The optional fifth argument to `storage:bench` sets assets per type (default 16, maximum 128). The script rotates through each selected type evenly, reads only a 64 KiB MP4 prefix, rejects non-MP4 sample assets above 8 MiB, and warms each type before measurement. Do not infer large-catalog cold-cache behavior from a small warmed fixture. Keep payload caching disabled unless a representative workload shows a benefit without unacceptable latency.
+
+### Catalog failover latency
+When VITE_CATALOG_FALLBACK_URL names a second verified mirror of the same catalog, the browser starts it after 1000 ms of primary delay or on immediate primary failure. The first validated response wins and the other request is cancelled. Only the winning result may be written to the optional persistent cache. Do not use mismatched releases as equivalent mirrors; verify both published endpoints first. The default single-source behavior is unchanged.

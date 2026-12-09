@@ -3,6 +3,7 @@ import { CATALOG_TTL_MS, readCatalogCache, writeCatalogCache } from './catalogCa
 import type { Movie } from '../model/movie.ts';
 import { mapMovie } from './movieMapper.ts';
 import { validateCatalog } from './catalogValidation.ts';
+import { firstCatalog } from './catalogRace.ts';
 
 const MOVIES_URL = import.meta.env.VITE_CATALOG_URL?.trim() || 'https://raw.githubusercontent.com/crytals-sc/json-link/main/movies.json';
 const FALLBACK_URL = import.meta.env.VITE_CATALOG_FALLBACK_URL?.trim();
@@ -26,9 +27,12 @@ async function readWarmCatalog(): Promise<Movie[] | null> {
 }
 let moviesPromise: Promise<Movie[]> | null = null;
 
-async function loadCatalog(url: string, timeoutMs: number): Promise<Movie[]> {
+async function loadCatalog(url: string, timeoutMs: number, signal: AbortSignal) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const cancel = () => controller.abort();
+  if (signal.aborted) cancel();
+  else signal.addEventListener('abort', cancel, { once: true });
+  const timer = setTimeout(cancel, timeoutMs);
   try {
     const started = performance.now();
     const response = await fetch(url, { signal: controller.signal, cache: 'no-cache' });
@@ -43,15 +47,13 @@ async function loadCatalog(url: string, timeoutMs: number): Promise<Movie[]> {
     const mapped = checked.movies.map(mapMovie);
     recordMetric('catalog.rejected', checked.rejected + checked.duplicates, 'count');
     recordMetric('catalog.map_ms', performance.now() - mapStarted);
-    const storage = cacheStorage();
-    if (storage) void writeCatalogCache(storage, window.location.origin, MOVIES_URL, checked.movies);
-    recordMetric('catalog.total_ms', performance.now() - started);
-    return mapped;
+    return { mapped, raw: checked.movies, elapsed: performance.now() - started };
   } catch (error) {
     if (controller.signal.aborted) throw new Error('Kết nối quá thời gian. Vui lòng thử lại.');
     throw error;
   } finally {
     clearTimeout(timer);
+    signal.removeEventListener('abort', cancel);
   }
 }
 
@@ -66,16 +68,14 @@ export const fetchMovies = (refresh = false): Promise<Movie[]> => {
         recordMetric('catalog.cache_hit', 1, 'count');
         return warm;
       }
-      let lastError: unknown;
-      for (const [index, url] of origins.entries()) {
-        try {
-          cachedMovies = await loadCatalog(url, origins.length === 1 ? 15000 : index === 0 ? 5000 : 10000);
-          memoryExpiresAt = Date.now() + CATALOG_TTL_MS;
-          if (index > 0) recordMetric('catalog.fallback', 1, 'count');
-          return cachedMovies;
-        } catch (error) { lastError = error; }
-      }
-      throw lastError;
+      const { value, index } = await firstCatalog(origins, (url, signal) => loadCatalog(url, origins.length === 1 ? 15000 : url === origins[0] ? 5000 : 10000, signal));
+      cachedMovies = value.mapped;
+      memoryExpiresAt = Date.now() + CATALOG_TTL_MS;
+      const storage = cacheStorage();
+      if (storage) void writeCatalogCache(storage, window.location.origin, MOVIES_URL, value.raw);
+      recordMetric('catalog.total_ms', value.elapsed);
+      if (index > 0) recordMetric('catalog.fallback', 1, 'count');
+      return cachedMovies;
     })().finally(() => { moviesPromise = null; });
   }
   return moviesPromise;
