@@ -6,6 +6,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { verifyRelease } from './verify-release.mjs';
+import { writeIntegrity } from './write-integrity.mjs';
 
 const [catalogFile, manifestFile, rootA, rootB, release, base, option] = process.argv.slice(2);
 if (!rootA || !rootB || !base || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(release ?? '')) throw new Error('Usage: migrate-media.mjs CATALOG MANIFEST ROOT_A ROOT_B RELEASE HTTPS_MEDIA_BASE');
@@ -116,6 +117,7 @@ try{
   await writeFile(join(stages[0],'catalog.json.gz'),gzipSync(data));
   await writeFile(join(stages[0],'catalog.json.br'),brotliCompressSync(data));
   await verifyRelease(stages[0],prefix);
+  await writeIntegrity(stages[0]);
   await cp(stages[0],stages[1],{recursive:true,preserveTimestamps:true});
   await verifyRelease(stages[1],prefix);
   const [a,b]=await Promise.all(stages.map(root=>inventory(root)));

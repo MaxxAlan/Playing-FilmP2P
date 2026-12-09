@@ -37,7 +37,9 @@
     "storage:verify": "node scripts/verify-mirrors.mjs",
     "storage:audit": "node scripts/audit-catalog.mjs",
     "storage:migrate": "node scripts/migrate-media.mjs",
-    "storage:verify-release": "node scripts/verify-release.mjs"
+    "storage:verify-release": "node scripts/verify-release.mjs",
+    "storage:integrity": "node scripts/write-integrity.mjs",
+    "storage:verify-http": "node scripts/verify-http.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

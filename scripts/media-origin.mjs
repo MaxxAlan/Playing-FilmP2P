@@ -1,8 +1,10 @@
+import { integrityTags } from './integrity-etag.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat, realpath } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 const root = await realpath(process.env.MEDIA_ROOT || 'media-output');
+const contentTag=integrityTags(root);
 const types = {'.mp4':'video/mp4','.webp':'image/webp','.json':'application/json','.vtt':'text/vtt','.m3u8':'application/vnd.apple.mpegurl','.ts':'video/mp2t','.m4s':'video/iso.segment'};
 const origin = process.env.MEDIA_CORS_ORIGIN || '*';
 // Opt in only for verified, immutable release directories on a trusted filesystem.
@@ -56,7 +58,7 @@ const server = createServer(async (req,res) => {
     }
   }
   const size=info.size;
-  const tag='"'+size.toString(16)+'-'+Math.trunc(info.mtimeMs).toString(16)+'-'+(encoding||'identity')+'"';
+  const tag=(immutable ? await contentTag(pathname,encoding,size) : undefined) ?? ('"'+size.toString(16)+'-'+Math.trunc(info.mtimeMs).toString(16)+'-'+(encoding||'identity')+'"');
   const base={...headers,'Content-Type':types[ext],'Cache-Control':immutable&&versioned(pathname)?'public, max-age=31536000, immutable':ext==='.json'||ext==='.m3u8'?'public, max-age=60':'public, max-age=86400',ETag:tag,...(ext==='.json'?{Vary:'Accept-Encoding'}:{}),...(encoding?{'Content-Encoding':encoding,'Accept-Ranges':'none'}:{})};
   if(req.headers['if-none-match']?.split(',').some(v=>v.trim()===tag||v.trim()==='*'))return end(304,base);
   let start=0, last=size-1, status=200;
