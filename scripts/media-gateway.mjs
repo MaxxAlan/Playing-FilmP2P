@@ -35,6 +35,10 @@ const cacheMiB=Number(process.env.MEDIA_GATEWAY_CACHE_MIB??0);
 if(!Number.isInteger(cacheMiB)||cacheMiB<0||cacheMiB>128)throw Error('Invalid MEDIA_GATEWAY_CACHE_MIB');
 const hitLimit=positive('MEDIA_GATEWAY_CACHE_HITS',256,2048);
 const segments=createSegmentCache(cacheMiB*1024*1024);
+const coalesce=process.env.MEDIA_GATEWAY_COALESCE??'0';
+if(!['0','1'].includes(coalesce))throw Error('Invalid MEDIA_GATEWAY_COALESCE');
+const pending=new Map();
+let waiting=0;
 let activeHits=0;
 let cursor=0;
 const forward=['range','if-range','if-none-match','if-modified-since','accept-encoding','origin','access-control-request-method','access-control-request-headers'];
@@ -55,13 +59,35 @@ const server=createServer((req,res)=>{
     res.writeHead(503,{'Retry-After':'2','Cache-Control':'no-store','Content-Type':'text/plain','Access-Control-Allow-Origin':cors,'Access-Control-Expose-Headers':'Retry-After'});res.end('Media origins busy or unavailable');
   };
   const cacheable=segments.eligible(req);
-  const hit=cacheable&&segments.get(req.url);
-  if(hit){
+  function serveHit(hit){
+    if(res.destroyed)return;
     if(activeHits>=hitLimit){unavailable();return;}
     activeHits++;
     res.once('close',()=>activeHits--);
     res.writeHead(200,{...Object.fromEntries(responseHeaders.filter(k=>hit.headers[k]!==undefined).map(k=>[k,hit.headers[k]])),'X-Media-Origin':'cache','X-Media-Cache':'HIT'});
-    res.end(hit.data);return;
+    res.end(hit.data);
+  }
+  const hit=cacheable&&segments.get(req.url);
+  if(hit){serveHit(hit);return;}
+  let group;
+  function settleGroup(){
+    if(!group||pending.get(req.url)!==group)return;
+    pending.delete(req.url);
+    for(const done of group)done();
+  }
+  if(cacheable&&coalesce==='1'){
+    const existing=pending.get(req.url);
+    if(existing){
+      if(waiting>=2048){unavailable();return;}
+      waiting++;
+      let timer;
+      const cleanup=()=>{if(!existing.delete(done))return false;waiting--;clearTimeout(timer);res.off('close',cleanup);return true;};
+      const done=()=>{if(!cleanup()||res.destroyed)return;const value=segments.get(req.url);if(value)serveHit(value);else next();};
+      existing.add(done);res.once('close',cleanup);
+      timer=setTimeout(()=>{if(cleanup())unavailable();},1000);
+      return;
+    }
+    if(pending.size<8){group=new Set();pending.set(req.url,group);res.once('close',settleGroup);}
   }
   function next(){
     if(res.destroyed)return;
@@ -99,7 +125,8 @@ const server=createServer((req,res)=>{
       const out=Object.fromEntries(responseHeaders.filter(k=>up.headers[k]!==undefined).map(k=>[k,up.headers[k]]));
       res.writeHead(status,{...out,'X-Media-Origin':String(index+1)});
       const capture=cacheable&&status===200?segments.capture(req.url,up.headers):null;
-      if(capture){up.on('data',chunk=>capture.write(chunk));up.once('end',()=>capture.end());up.once('close',()=>capture.abort());}
+      if(capture){up.on('data',chunk=>capture.write(chunk));up.once('end',()=>{capture.end();settleGroup();});up.once('close',()=>{capture.abort();settleGroup();});}
+      else settleGroup();
       let bytes=0;
       if(reportMs || byteBalance==='1') {
         up.on('data',chunk=>{bytes+=chunk.length;});
