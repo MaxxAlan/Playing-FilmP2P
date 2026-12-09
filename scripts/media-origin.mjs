@@ -1,26 +1,31 @@
 import { createServer } from 'node:http';
-import { createReadStream, statSync, realpathSync } from 'node:fs';
+import { createReadStream } from 'node:fs';
+import { stat, realpath } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
-const root = realpathSync(process.env.MEDIA_ROOT || 'media-output');
+const root = await realpath(process.env.MEDIA_ROOT || 'media-output');
 const types = {'.mp4':'video/mp4','.webp':'image/webp','.json':'application/json','.vtt':'text/vtt','.m3u8':'application/vnd.apple.mpegurl','.ts':'video/mp2t','.m4s':'video/iso.segment'};
 const origin = process.env.MEDIA_CORS_ORIGIN || '*';
-const server = createServer((req,res) => {
-  const headers = {'Access-Control-Allow-Origin':origin,'Timing-Allow-Origin':origin,'Accept-Ranges':'bytes','Access-Control-Expose-Headers':'Content-Length, Content-Range, Accept-Ranges','X-Content-Type-Options':'nosniff'};
+const server = createServer(async (req,res) => {
+  const headers = {'Access-Control-Allow-Origin':origin,'Timing-Allow-Origin':origin,'Accept-Ranges':'bytes','Access-Control-Expose-Headers':'Content-Length, Content-Range, Accept-Ranges, ETag','X-Content-Type-Options':'nosniff'};
   const end = (status,extra={}) => {res.writeHead(status,{...headers,...extra});res.end();};
-  if(req.method==='OPTIONS') return end(204,{'Access-Control-Allow-Methods':'GET, HEAD, OPTIONS','Access-Control-Allow-Headers':'Range'});
+  if(req.method==='OPTIONS') return end(204,{'Access-Control-Allow-Methods':'GET, HEAD, OPTIONS','Access-Control-Allow-Headers':'Range, If-None-Match, If-Range'});
   if(!['GET','HEAD'].includes(req.method)) return end(405,{Allow:'GET, HEAD, OPTIONS'});
   let file, info;
   try {
     const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
-    file = realpathSync(resolve(root,'.'+pathname));
+    file = await realpath(resolve(root,'.'+pathname));
     if(!file.startsWith(root+sep)) return end(403);
-    info=statSync(file);
+    info=await stat(file);
     if(!info.isFile() || !types[extname(file).toLowerCase()]) return end(404);
   } catch {return end(404);}
+  if(res.destroyed)return;
   const size=info.size;
-  const base={...headers,'Content-Type':types[extname(file).toLowerCase()],'Cache-Control':extname(file)==='.json'?'public, max-age=60':'public, max-age=86400'};
+  const tag='"'+size.toString(16)+'-'+Math.trunc(info.mtimeMs).toString(16)+'"';
+  const ext=extname(file).toLowerCase();
+  const base={...headers,'Content-Type':types[ext],'Cache-Control':ext==='.json'||ext==='.m3u8'?'public, max-age=60':'public, max-age=86400',ETag:tag};
+  if(req.headers['if-none-match']?.split(',').some(v=>v.trim()===tag||v.trim()==='*'))return end(304,base);
   let start=0, last=size-1, status=200;
-  if(req.headers.range){
+  if(req.headers.range && (!req.headers['if-range']||req.headers['if-range']===tag)){
     const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
     if(!m || (!m[1]&&!m[2]) || size===0) return end(416,{'Content-Range':'bytes */'+size});
     if(!m[1]) start=Math.max(0,size-Number(m[2]));

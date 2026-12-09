@@ -44,7 +44,8 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   );
   const [reloadKey, setReloadKey] = useState(0);
 
-  const videoUrl = source?.kind === 'direct' ? source.url : '';
+  const [failedHlsUrl, setFailedHlsUrl] = useState('');
+  const videoUrl = source?.kind === 'direct' ? (failedHlsUrl === source.url && source.fallbackUrl ? source.fallbackUrl : source.url) : '';
   const isDirectVideo = useMemo(
     () => source?.kind === 'direct' && DIRECT_VIDEO_PATTERN.test(source.url),
     [source],
@@ -63,7 +64,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     setIsLoading(Boolean(source));
     setIsSlow(false);
     setSubtitleState(isDirectVideo && subtitles.length > 0 ? 'loading' : 'idle');
-  }, [source, isDirectVideo, subtitles.length, reloadKey]);
+  }, [source, videoUrl, isDirectVideo, subtitles.length, reloadKey]);
 
   useEffect(() => {
     if (!source || !isLoading) return;
@@ -217,8 +218,20 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
                 setIsSlow(false);
                 setIsLoading(true);
               }}
-              onPlaying={markReady}
+              onPlaying={() => {
+                markReady();
+                const video = videoRef.current;
+                if (video && typeof video.requestVideoFrameCallback === 'function') {
+                  const start = startedAt.current;
+                  video.requestVideoFrameCallback(() => recordMetric('video.frame_after_source_ms', performance.now() - start));
+                }
+              }}
               onError={() => {
+                if (source.kind === 'direct' && source.fallbackUrl && videoUrl === source.url) {
+                  recordMetric('video.hls_fallback', 1, 'count');
+                  setFailedHlsUrl(source.url);
+                  return;
+                }
                 setIsLoading(false);
                 setIsSlow(true);
               }}

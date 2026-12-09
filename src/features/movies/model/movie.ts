@@ -2,7 +2,7 @@ import type { MediaVariant } from '../../../shared/lib/mediaVariants.ts';
 
 export type PlaybackSource =
   | { kind: 'drive'; fileId: string }
-  | { kind: 'direct'; url: string };
+  | { kind: 'direct'; url: string; fallbackUrl?: string };
 
 export interface SubtitleTrack {
   src: string;
@@ -15,6 +15,7 @@ export interface Episode {
   title: string;
   playback?: PlaybackSource;
   videoVariants?: MediaVariant[];
+  hls?: Partial<Record<'phone' | 'tablet' | 'desktop', string>>;
   subtitles?: SubtitleTrack[];
 }
 
@@ -33,5 +34,6 @@ export interface Movie {
   duration?: string;
   category?: string;
   videoVariants?: MediaVariant[];
+  hls?: Partial<Record<'phone' | 'tablet' | 'desktop', string>>;
   subtitles?: SubtitleTrack[];
 }

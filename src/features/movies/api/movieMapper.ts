@@ -18,6 +18,7 @@ export interface RawEpisode {
   name: string;
   driveId?: string;
   videoVariants?: MediaVariant[];
+  hls?: Partial<Record<'phone' | 'tablet' | 'desktop', string>>;
   sub?: RawSubtitleValue;
   subtitles?: RawSubtitleValue;
 }
@@ -28,6 +29,7 @@ export interface RawMovie {
   poster: string;
   posterVariants?: MediaVariant[];
   videoVariants?: MediaVariant[];
+  hls?: Partial<Record<'phone' | 'tablet' | 'desktop', string>>;
   desc?: string;
   genre?: string[];
   year?: number;
@@ -76,6 +78,7 @@ export const mapMovie = (raw: RawMovie): Movie => ({
   posterUrl: raw.poster,
   posterVariants: raw.posterVariants,
   videoVariants: raw.videoVariants,
+  ...(raw.hls ? { hls: raw.hls } : {}),
   summary: raw.desc,
   genre: raw.genre,
   year: raw.year,
@@ -84,6 +87,7 @@ export const mapMovie = (raw: RawMovie): Movie => ({
     title: ep.name,
     playback: mapPlaybackSource(ep.driveId),
     ...(ep.videoVariants?.length ? { videoVariants: ep.videoVariants } : {}),
+    ...(ep.hls ? { hls: ep.hls } : {}),
     subtitles: normalizeSubtitles(ep.subtitles ?? ep.sub),
   })),
   trailerUrl: raw.trailerUrl,

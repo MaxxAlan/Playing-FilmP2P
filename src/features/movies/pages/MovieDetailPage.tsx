@@ -1,5 +1,5 @@
 import { selectVariant } from '../../../shared/lib/mediaVariants.ts';
-import { deviceProfile } from '../../../shared/lib/deviceProfile.ts';
+import { deviceKind, deviceProfile, initialVideoCap, networkHints } from '../../../shared/lib/deviceProfile.ts';
 ﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { useMovies } from '../hooks/useMovies.ts';
@@ -51,8 +51,12 @@ const MovieDetailPage: React.FC = () => {
     const active = movie?.episodes?.includes(selectedEpisode as Episode)
       ? selectedEpisode
       : movie?.episodes?.[0] ?? movie;
-    const url = selectVariant(active?.videoVariants, deviceProfile.videoHeight);
-    return url ? { kind: 'direct' as const, url } : active?.playback;
+    const cap = initialVideoCap(deviceProfile.videoHeight, networkHints());
+    const mp4 = selectVariant(active?.videoVariants, cap);
+    const nativeHls = Boolean(document.createElement('video').canPlayType('application/vnd.apple.mpegurl'));
+    const playlist = nativeHls ? active?.hls?.[cap <= 480 ? 'phone' : deviceKind] : undefined;
+    return playlist ? { kind: 'direct' as const, url: playlist, ...(mp4 ? { fallbackUrl: mp4 } : {}) } :
+      mp4 ? { kind: 'direct' as const, url: mp4 } : active?.playback;
   }, [movie, selectedEpisode]);
 
   const activeSubtitles = selectedEpisode?.subtitles?.length

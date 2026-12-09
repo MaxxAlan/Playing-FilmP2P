@@ -30,6 +30,11 @@
         "size": 1080,
         "url": "https://media.example.com/demo/video-1080.mp4"
       }
-    ]
+    ],
+    "hls": {
+      "phone": "https://media.example.com/demo/hls/master-phone.m3u8",
+      "tablet": "https://media.example.com/demo/hls/master-tablet.m3u8",
+      "desktop": "https://media.example.com/demo/hls/master-desktop.m3u8"
+    }
   }
 ]

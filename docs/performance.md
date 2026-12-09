@@ -11,3 +11,8 @@ Acceptance: compare cold/warm LCP, transfer bytes, video canplay, stall duration
 
 ## Local origin
 Create media-output, copy generated media and a catalog JSON with real authorized URLs, then run `npm run storage:serve`. Set MEDIA_ROOT, MEDIA_PORT, MEDIA_HOST and MEDIA_CORS_ORIGIN as needed. Default binds loopback; a public deployment needs TLS reverse proxy, appropriate access policy, persistent storage and monitoring. The local smoke test does not imply a persistent deployed service.
+
+## HLS + local load benchmark (2026-12-09)
+Run `bash scripts/prepare-hls.sh VIDEO OUTPUT_DIR` for H.264 HLS renditions at 360/480/720p. The phone master has 360/480; tablet/desktop have 360/480/720. Native HLS is capability-detected; other browsers use existing MP4 variants. HLS.js/MSE playback and automatic recovery from all network errors remain unimplemented. Network hints lower the initial MP4 cap (when available); 360p requires a corresponding MP4 variant. Safari supports native HLS adaptation, but real Safari playback has not been verified. ffprobe verified all three master playlists against a synthetic 4s video.
+
+Loopback benchmark on asynchronous media-origin prototype, 96 requests per case, no external network: poster 320px p95 1.36/5.12/8.10 ms at 1/8/24 workers; 480p MP4 range 256 KiB p95 1.96/5.16/15.65 ms; 720p range p95 1.95/5.38/13.19 ms. All 864 requests returned expected status. 24-worker throughput: 2477 poster req/s and 1600 480p range req/s. ETag 304, range 206, suffix 206, invalid 416 verified. These are loopback fixture results, not production latency or measured improvement over the previous server.

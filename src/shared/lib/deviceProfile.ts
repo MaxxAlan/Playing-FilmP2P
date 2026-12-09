@@ -17,3 +17,11 @@ export const deviceKind = resolveProfile(
   typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0,
 );
 export const deviceProfile = profiles[deviceKind];
+
+export interface ConnectionHints { saveData?: boolean; effectiveType?: string; downlink?: number }
+export function initialVideoCap(cap: number, hints?: ConnectionHints): number {
+  if (hints?.saveData || ['slow-2g','2g'].includes(hints?.effectiveType ?? '') || (typeof hints?.downlink === 'number' && hints.downlink > 0 && hints.downlink < 1)) return Math.min(cap, 360);
+  if (hints?.effectiveType === '3g' || (typeof hints?.downlink === 'number' && hints.downlink > 0 && hints.downlink < 3)) return Math.min(cap, 480);
+  return cap;
+}
+export const networkHints = () => (navigator as Navigator & { connection?: ConnectionHints }).connection;
