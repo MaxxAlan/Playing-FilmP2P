@@ -46,7 +46,8 @@
     "storage:test-payload": "node scripts/test-payload.mjs",
     "storage:test-reserve": "node scripts/test-light-reserve.mjs",
     "storage:audit-posters": "node scripts/audit-poster-sizes.mjs",
-    "test:device-dispatch": "node scripts/test-device-dispatch.mjs"
+    "test:device-dispatch": "node scripts/test-device-dispatch.mjs",
+    "storage:verify-codecs": "node scripts/verify-codecs.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
