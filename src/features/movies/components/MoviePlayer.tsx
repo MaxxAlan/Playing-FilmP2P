@@ -1,3 +1,5 @@
+import { deviceKind, networkHints } from '../../../shared/lib/deviceProfile.ts';
+import { getPlaybackEngine, hlsBufferPolicy, isHlsUrl } from '../lib/hlsPolicy.ts';
 import { recordMetric } from '../../../shared/lib/performance.ts';
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlaybackSource, SubtitleTrack } from '../model/movie.ts';
@@ -48,9 +50,12 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   const [failedHlsUrl, setFailedHlsUrl] = useState('');
   const videoUrl = source?.kind === 'direct' ? (failedHlsUrl === source.url && source.fallbackUrl ? source.fallbackUrl : source.url) : '';
   const isDirectVideo = useMemo(
-    () => source?.kind === 'direct' && DIRECT_VIDEO_PATTERN.test(source.url),
+    () => source?.kind === 'direct' && (Boolean(source.format) || DIRECT_VIDEO_PATTERN.test(source.url)),
     [source],
   );
+  const isHls = Boolean(videoUrl && source?.kind === 'direct' && (isHlsUrl(videoUrl) || (videoUrl === source.url && source.format === 'hls')));
+  const nativeHls = useMemo(() => typeof document !== 'undefined' && Boolean(document.createElement('video').canPlayType('application/vnd.apple.mpegurl')), []);
+  const engine = getPlaybackEngine(isHls, nativeHls);
   const embedUrl = useMemo(() => {
     if (source?.kind === 'drive') {
       return `https://drive.google.com/file/d/${source.fileId}/preview`;
@@ -67,6 +72,46 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     setIsSlow(false);
     setSubtitleState(isDirectVideo && subtitles.length > 0 ? 'loading' : 'idle');
   }, [source, videoUrl, isDirectVideo, subtitles.length, reloadKey]);
+
+  useEffect(() => {
+    if (!isDirectVideo || engine !== 'mse' || !videoUrl) return;
+    const video = videoRef.current;
+    if (!video) return;
+    let disposed = false;
+    let destroy: (() => void) | undefined;
+    const fail = () => {
+      if (disposed) return;
+      if (source?.kind === 'direct' && source.fallbackUrl && videoUrl === source.url) {
+        recordMetric('video.hls_fallback', 1, 'count');
+        setFailedHlsUrl(source.url);
+      } else {
+        setIsLoading(false);
+        setIsSlow(true);
+      }
+    };
+    void import('hls.js').then(({ default: Hls }) => {
+      if (disposed) return;
+      if (!Hls.isSupported()) { fail(); return; }
+      const hls = new Hls(hlsBufferPolicy(deviceKind, networkHints()?.saveData));
+      destroy = () => hls.destroy();
+      let recovered = false;
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (!data.fatal || disposed) return;
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) {
+          recovered = true;
+          hls.recoverMediaError();
+          return;
+        }
+        hls.destroy();
+        destroy = undefined;
+        fail();
+      });
+      hls.loadSource(videoUrl);
+      hls.attachMedia(video);
+      recordMetric('video.hls_mse', 1, 'count');
+    }).catch(fail);
+    return () => { disposed = true; destroy?.(); };
+  }, [engine, isDirectVideo, reloadKey, source, videoUrl]);
 
   useEffect(() => {
     if (!source || !isLoading) return;
@@ -215,7 +260,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
             <video
               key={`${videoUrl}-${reloadKey}`}
               ref={videoRef}
-              src={videoUrl}
+              src={engine === 'native' ? videoUrl : undefined}
               controls
               playsInline
               preload="metadata"
@@ -345,7 +390,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
           {isSlow ? (
             <button
               type="button"
-              onClick={() => setReloadKey((key) => key + 1)}
+              onClick={() => { setFailedHlsUrl(''); setReloadKey((key) => key + 1); }}
               className="font-semibold text-amber-300 underline underline-offset-4"
             >
               Nguồn chậm — tải lại

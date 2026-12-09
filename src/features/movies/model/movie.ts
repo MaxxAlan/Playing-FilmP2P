@@ -2,7 +2,7 @@ import type { MediaVariant } from '../../../shared/lib/mediaVariants.ts';
 
 export type PlaybackSource =
   | { kind: 'drive'; fileId: string }
-  | { kind: 'direct'; url: string; fallbackUrl?: string };
+  | { kind: 'direct'; url: string; fallbackUrl?: string; format?: 'hls' | 'video' };
 
 export interface SubtitleTrack {
   src: string;
