@@ -10,8 +10,10 @@ import { writeIntegrity } from './write-integrity.mjs';
 
 const [catalogFile, manifestFile, rootA, rootB, release, base, ...options] = process.argv.slice(2);
 if (!rootA || !rootB || !base || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(release ?? '')) throw new Error('Usage: migrate-media.mjs CATALOG MANIFEST ROOT_A ROOT_B RELEASE HTTPS_MEDIA_BASE');
-if (options.some(option=>!['--plan','--poster-only'].includes(option))) throw new Error('Unknown option');
+if (options.some(option=>!['--plan','--poster-only','--shared-encode'].includes(option))) throw new Error('Unknown option');
 const posterOnly=options.includes('--poster-only');
+const sharedEncode=options.includes('--shared-encode');
+if(posterOnly && sharedEncode) throw new Error('Shared encoding requires video');
 const url = new URL(base);
 if (url.username || url.password || url.search || url.hash || !(url.protocol === 'https:' || url.protocol === 'http:' && ['localhost','127.0.0.1'].includes(url.hostname))) throw new Error('HTTPS media base required (loopback HTTP for tests only)');
 const prefix = url.href.replace(/\/$/, '') + '/releases/' + release;
@@ -113,8 +115,8 @@ try{
     const heights=posterOnly?[]:ladder(dimension(job.video,'height'),[360,480,720,1080]);
     if(!posterOnly){
     const dir=join(stages[0],part);await mkdir(dir,{recursive:true});
-    for(const h of heights)encode(job.video,'scale=-2:'+h,join(dir,'video-'+h+'.mp4'),['-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','fast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-movflags','+faststart']);
-    run('bash',[fileURLToPath(new URL('./prepare-hls.sh',import.meta.url)),job.video,join(dir,'hls')]);
+    if(!sharedEncode) for(const h of heights)encode(job.video,'scale=-2:'+h,join(dir,'video-'+h+'.mp4'),['-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','fast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-movflags','+faststart']);
+    run('bash',[fileURLToPath(new URL('./prepare-hls.sh',import.meta.url)),job.video,join(dir,'hls'),...(sharedEncode?['--with-mp4']:[])]);
     job.target.videoVariants=heights.map(size=>({size,url:prefix+'/'+part+'/video-'+size+'.mp4'}));
     job.target.hls=Object.fromEntries(['low','phone','tablet','desktop'].map(p=>[p,prefix+'/'+part+'/hls/master-'+p+'.m3u8']));
     }
@@ -138,7 +140,7 @@ try{
   if(Object.keys(a).length!==Object.keys(b).length||Object.keys(a).some(k=>a[k]!==b[k]))throw new Error('Mirror integrity failed');
   // Catalog URL becomes eligible for activation only after both immutable releases exist.
   for(let i=0;i<2;i++)await rename(stages[i],destinations[i]);
-  console.log(JSON.stringify({release,posterOnly,converted:jobs.length,files:Object.keys(a).length,catalogUrl:prefix+'/catalog.json',activated:false}));
+  console.log(JSON.stringify({release,posterOnly,sharedEncode,converted:jobs.length,files:Object.keys(a).length,catalogUrl:prefix+'/catalog.json',activated:false}));
 }finally{
   for(const stage of stages)await rm(stage,{recursive:true,force:true});
   for(const lock of locks)await rm(lock,{recursive:true,force:true});
