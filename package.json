@@ -53,7 +53,8 @@
     "storage:test-backpressure": "node scripts/test-backpressure.mjs",
     "storage:test-metrics": "node scripts/test-gateway-metrics.mjs",
     "storage:test-byte-balance": "node scripts/test-byte-balance.mjs",
-    "storage:bench-fullhd": "node scripts/bench-fullhd.mjs"
+    "storage:bench-fullhd": "node scripts/bench-fullhd.mjs",
+    "storage:test-gateway-segment-cache": "node scripts/test-gateway-segment-cache.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
