@@ -50,6 +50,7 @@ services:
       MEDIA_GATEWAY_PORT: "8080"
       MEDIA_UPSTREAMS: http://origin-a:8081,http://origin-b:8081
       MEDIA_MAX_SOCKETS: "${MEDIA_MAX_SOCKETS:-64}"
+      MEDIA_BODY_IDLE_TIMEOUT_MS: "${MEDIA_BODY_IDLE_TIMEOUT_MS:-30000}"
       MEDIA_CORS_ORIGIN: "${MEDIA_CORS_ORIGIN:-*}"
     volumes:
       - ../scripts:/app:ro

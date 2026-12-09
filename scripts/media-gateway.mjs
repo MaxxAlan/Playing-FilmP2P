@@ -10,6 +10,7 @@ function positive(name, fallback, max) {
 const socketLimit=positive('MEDIA_MAX_SOCKETS',64,1024);
 const cooldown=positive('MEDIA_COOLDOWN_MS',10000,600000);
 const timeout=positive('MEDIA_CONNECT_TIMEOUT_MS',1500,120000);
+const bodyTimeout=positive('MEDIA_BODY_IDLE_TIMEOUT_MS',30000,600000);
 const cors=process.env.MEDIA_CORS_ORIGIN||'*';
 const options={keepAlive:true,maxSockets:socketLimit,maxFreeSockets:Math.min(8,socketLimit),timeout:30000};
 const agents={http:new Agent(options),https:new SecureAgent(options)};
@@ -60,6 +61,11 @@ const server=createServer((req,res)=>{
       res.writeHead(status,{...out,'X-Media-Origin':String(index+1)});
       up.once('end',release);up.once('close',release);
       up.once('error',()=>{release();res.destroy();});
+      up.setTimeout(bodyTimeout,()=>{
+        // Headers are committed: never concatenate bytes from another origin.
+        unavailableUntil[index]=Date.now()+cooldown;
+        release();up.destroy();res.destroy();
+      });
       up.pipe(res);
     });
     timer=setTimeout(()=>retry(),timeout);

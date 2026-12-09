@@ -40,7 +40,9 @@
     "storage:verify-release": "node scripts/verify-release.mjs",
     "storage:integrity": "node scripts/write-integrity.mjs",
     "storage:verify-http": "node scripts/verify-http.mjs",
-    "storage:test-gateway": "node scripts/test-gateway-load.mjs"
+    "storage:test-gateway": "node scripts/test-gateway-load.mjs",
+    "storage:test-stall": "node scripts/test-gateway-stall.mjs",
+    "storage:bench": "node scripts/bench-media.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
