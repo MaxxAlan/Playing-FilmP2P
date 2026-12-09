@@ -14,7 +14,7 @@ describe('platform runtime', () => {
     expect(lowMemoryAndroid('ios',2)).toBe(false);
     expect(lowMemoryAndroid('android-tablet',4)).toBe(false);
     const profile={pageSize:12,posterWidth:640,videoHeight:720};
-    expect(resourceLimits(profile,true)).toEqual({pageSize:6,posterWidth:320,videoHeight:360});
+    expect(resourceLimits(profile,true)).toEqual({pageSize:6,posterWidth:320,videoHeight:720});
     expect(resourceLimits(profile,false)).toBe(profile);
   });
 });

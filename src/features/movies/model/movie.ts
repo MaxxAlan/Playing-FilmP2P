@@ -15,7 +15,7 @@ export interface Episode {
   title: string;
   playback?: PlaybackSource;
   videoVariants?: MediaVariant[];
-  hls?: Partial<Record<'economy' | 'low' | 'phone' | 'tablet' | 'desktop', string>>;
+  hls?: Partial<Record<'economy' | 'low' | 'phone' | 'tablet' | 'desktop' | 'fullhd', string>>;
   subtitles?: SubtitleTrack[];
 }
 
@@ -34,6 +34,6 @@ export interface Movie {
   duration?: string;
   category?: string;
   videoVariants?: MediaVariant[];
-  hls?: Partial<Record<'economy' | 'low' | 'phone' | 'tablet' | 'desktop', string>>;
+  hls?: Partial<Record<'economy' | 'low' | 'phone' | 'tablet' | 'desktop' | 'fullhd', string>>;
   subtitles?: SubtitleTrack[];
 }

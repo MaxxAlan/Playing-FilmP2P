@@ -4,13 +4,17 @@ type Playable = Pick<Movie | Episode, 'playback' | 'videoVariants' | 'hls'>;
 const tiers = [['economy',240],['low',360],['phone',480],['tablet',720],['desktop',1080]] as const;
 
 /** Prefer adaptive streams within the cap, then MP4, then the smallest available stream. */
-export function selectPlayback(active: Playable | undefined, cap: number): PlaybackSource | undefined {
+export function selectPlayback(active: Playable | undefined, cap: number, nativeFullHD = false): PlaybackSource | undefined {
   if (!active) return undefined;
   const variants = (active.videoVariants ?? []).filter(v => Number.isFinite(v.size) && v.size > 0 && v.url).sort((a,b)=>a.size-b.size);
   const eligible = variants.filter(v=>v.size<=cap);
   const within = tiers.filter(([key,height])=>height<=cap && active.hls?.[key]);
   const adaptive = within[within.length-1];
   const mp4 = eligible[eligible.length-1]?.url;
+  if(nativeFullHD && cap>=1080 && active.hls?.fullhd) {
+    const fallback = active.hls.desktop || mp4;
+    return {kind:'direct',url:active.hls.fullhd,format:'hls',...(fallback && fallback!==active.hls.fullhd?{fallbackUrl:fallback}:{})};
+  }
   if(adaptive) return {kind:'direct',url:active.hls![adaptive[0]]!,format:'hls',...(mp4?{fallbackUrl:mp4}:{})};
   if(mp4) return {kind:'direct',url:mp4,format:'video'};
   const smallest = tiers.find(([key])=>active.hls?.[key]);

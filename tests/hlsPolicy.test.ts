@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPlaybackEngine, hlsBufferPolicy, isHlsUrl, shouldDeferPlayback } from '../src/features/movies/lib/hlsPolicy';
+import { getPlaybackEngine, highestStartLevel, hlsBufferPolicy, isHlsUrl, shouldDeferPlayback } from '../src/features/movies/lib/hlsPolicy';
 describe('browser streaming policy', () => {
   it('prefers native Safari playback and uses MSE otherwise', () => {
     expect(getPlaybackEngine(true, true)).toBe('native');
@@ -8,6 +8,10 @@ describe('browser streaming policy', () => {
     expect(isHlsUrl('https://example.test/master.m3u8?token=1')).toBe(true);
   });
   it('bounds the mobile buffer and honors data saving', () => {
+    expect(highestStartLevel([{height:720},{height:1080},{height:360}])).toBe(1);
+    expect(highestStartLevel([{height:0}])).toBe(-1);
+    expect(hlsBufferPolicy('phone').capLevelToPlayerSize).toBe(false);
+    expect(hlsBufferPolicy('phone').autoStartLoad).toBe(false);
     expect(hlsBufferPolicy('phone').maxMaxBufferLength).toBe(24);
     expect(hlsBufferPolicy('tablet').backBufferLength).toBe(8);
     expect(hlsBufferPolicy('tablet').maxBufferLength).toBe(18);

@@ -18,7 +18,7 @@ export interface RawEpisode {
   name: string;
   driveId?: string;
   videoVariants?: MediaVariant[];
-  hls?: Partial<Record<'economy' | 'low' | 'phone' | 'tablet' | 'desktop', string>>;
+  hls?: Partial<Record<'economy' | 'low' | 'phone' | 'tablet' | 'desktop' | 'fullhd', string>>;
   sub?: RawSubtitleValue;
   subtitles?: RawSubtitleValue;
 }
@@ -29,7 +29,7 @@ export interface RawMovie {
   poster: string;
   posterVariants?: MediaVariant[];
   videoVariants?: MediaVariant[];
-  hls?: Partial<Record<'economy' | 'low' | 'phone' | 'tablet' | 'desktop', string>>;
+  hls?: Partial<Record<'economy' | 'low' | 'phone' | 'tablet' | 'desktop' | 'fullhd', string>>;
   desc?: string;
   genre?: string[];
   year?: number;

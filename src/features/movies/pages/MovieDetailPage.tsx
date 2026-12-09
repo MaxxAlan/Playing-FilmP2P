@@ -48,7 +48,8 @@ const MovieDetailPage: React.FC = () => {
   const playerSource = useMemo(() => {
     const active = selectedEpisode ?? movie;
     const cap = initialVideoCap(deviceProfile.videoHeight, networkHints());
-    return selectPlayback(active, cap);
+    const nativeHls = typeof document !== 'undefined' && Boolean(document.createElement('video').canPlayType('application/vnd.apple.mpegurl'));
+    return selectPlayback(active, cap, nativeHls);
   }, [movie, selectedEpisode]);
 
   const activeSubtitles = selectedEpisode ? selectedEpisode.subtitles : movie?.subtitles;

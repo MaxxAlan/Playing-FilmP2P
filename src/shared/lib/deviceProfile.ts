@@ -1,8 +1,8 @@
-import { resolvePlatform, lowMemoryAndroid, resourceLimits } from './deviceRuntime.ts';
+import { DEFAULT_VIDEO_HEIGHT, resolvePlatform, lowMemoryAndroid, resourceLimits } from './deviceRuntime.ts';
 export const profiles = {
-  phone: { pageSize: 8, heroRotationMs: 0, posterWidth: 320, videoHeight: 480 },
-  tablet: { pageSize: 12, heroRotationMs: 0, posterWidth: 640, videoHeight: 720 },
-  desktop: { pageSize: 18, heroRotationMs: 12000, posterWidth: 960, videoHeight: 1080 },
+  phone: { pageSize: 8, heroRotationMs: 0, posterWidth: 320, videoHeight: DEFAULT_VIDEO_HEIGHT },
+  tablet: { pageSize: 12, heroRotationMs: 0, posterWidth: 640, videoHeight: DEFAULT_VIDEO_HEIGHT },
+  desktop: { pageSize: 18, heroRotationMs: 12000, posterWidth: 960, videoHeight: DEFAULT_VIDEO_HEIGHT },
 } as const;
 export type DeviceProfile = keyof typeof profiles;
 

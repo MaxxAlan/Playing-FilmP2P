@@ -34,3 +34,10 @@ describe('economy playback', () => {
     expect(selectPlayback({hls:{low:'low.m3u8'},videoVariants:[{size:360,url:'360.mp4'}]},240)).toMatchObject({url:'low.m3u8',format:'hls'});
   });
 });
+
+it('prefers native 1080p when available while retaining adaptive fallback', () => {
+  const source = {hls:{fullhd:'fullhd.m3u8',desktop:'desktop.m3u8',economy:'economy.m3u8'}};
+  expect(selectPlayback(source,1080,true)).toEqual({kind:'direct',url:'fullhd.m3u8',format:'hls',fallbackUrl:'desktop.m3u8'});
+  expect(selectPlayback(source,1080,false)?.kind).toBe('direct');
+  expect(selectPlayback(source,240,true)).toMatchObject({url:'economy.m3u8'});
+});

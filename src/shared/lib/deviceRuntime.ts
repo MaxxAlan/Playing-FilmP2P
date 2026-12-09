@@ -1,3 +1,4 @@
+export const DEFAULT_VIDEO_HEIGHT = 1080;
 export type Platform = 'ios' | 'android' | 'ipad' | 'android-tablet' | 'desktop' | 'unknown';
 export interface DeviceHints { width: number; touch: boolean; userAgent: string; memory?: number }
 export function resolvePlatform(mode: string, hints: DeviceHints): Platform {
@@ -13,5 +14,5 @@ export function lowMemoryAndroid(platform: Platform, memory?: number): boolean {
 }
 export function resourceLimits<T extends {pageSize: number; posterWidth: number; videoHeight: number}>(profile: T, constrained: boolean) {
   if (!constrained) return profile;
-  return {...profile, pageSize: Math.min(profile.pageSize, 6), posterWidth: Math.min(profile.posterWidth, 320), videoHeight: Math.min(profile.videoHeight, 360)};
+  return {...profile, pageSize: Math.min(profile.pageSize, 6), posterWidth: Math.min(profile.posterWidth, 320)};
 }

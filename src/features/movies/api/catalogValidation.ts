@@ -37,7 +37,7 @@ function hls(v: unknown): RawMovie['hls'] {
   const o = object(v);
   if (!o) return undefined;
   const result: NonNullable<RawMovie['hls']> = {};
-  for (const profile of ['economy','low','phone','tablet','desktop'] as const) {
+  for (const profile of ['economy','low','phone','tablet','desktop','fullhd'] as const) {
     const url = mediaUrl(o[profile]); if (url) result[profile] = url;
   }
   return Object.keys(result).length ? result : undefined;

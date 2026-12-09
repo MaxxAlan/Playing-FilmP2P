@@ -1,5 +1,5 @@
 import { deviceKind, networkHints, constrainedDevice } from '../../../shared/lib/deviceProfile.ts';
-import { getPlaybackEngine, hlsBufferPolicy, isHlsUrl, shouldDeferPlayback } from '../lib/hlsPolicy.ts';
+import { getPlaybackEngine, highestStartLevel, hlsBufferPolicy, isHlsUrl, shouldDeferPlayback } from '../lib/hlsPolicy.ts';
 import { recordMetric } from '../../../shared/lib/performance.ts';
 import { captureResume, resumePosition, type ResumeState } from '../lib/playbackSelection.ts';
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -112,8 +112,13 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
         hls.destroy();
         destroy = undefined;
       });
-      hls.loadSource(videoUrl);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (disposed) return;
+        hls.startLevel = highestStartLevel(hls.levels);
+        hls.startLoad(-1);
+      });
       hls.attachMedia(video);
+      hls.loadSource(videoUrl);
       recordMetric('video.hls_mse', 1, 'count');
     }).catch(fail);
     return () => { disposed = true; destroy?.(); };
@@ -271,7 +276,7 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
               controls
               autoPlay={resume.current ? resume.current.play : autoPlay}
               playsInline
-              preload="metadata"
+              preload={autoPlay ? "auto" : "metadata"}
               onLoadedMetadata={(event) => {
                 const state = resume.current;
                 if (!state) return;

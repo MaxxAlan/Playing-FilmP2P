@@ -14,6 +14,7 @@ describe('device builds', () => {
     expect(resolveProfile('production', 1024, true)).toBe('tablet');
     expect(resolveProfile('production', 1440, false)).toBe('desktop');
     expect(resolveProfile('production', 810, true)).toBe('tablet');
+    expect(Object.values(profiles).map(p=>p.videoHeight)).toEqual([1080,1080,1080]);
     expect(profiles.phone.pageSize).toBeLessThan(profiles.desktop.pageSize);
   });
 });
