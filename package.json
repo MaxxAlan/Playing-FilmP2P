@@ -9,7 +9,7 @@
   "packageManager": "npm@11.18.0",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/build-public.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -32,7 +32,8 @@
     "measure:builds": "node scripts/measure-builds.mjs",
     "build:web": "vite build",
     "storage:gateway": "node scripts/media-gateway.mjs",
-    "storage:dual": "node scripts/start-dual-storage.mjs"
+    "storage:dual": "node scripts/start-dual-storage.mjs",
+    "build:public": "node scripts/build-public.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
