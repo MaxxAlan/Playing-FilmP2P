@@ -121,7 +121,7 @@ try{
     if(!sharedEncode) for(const h of heights)encode(job.video,'scale=-2:'+h,join(dir,'video-'+h+'.mp4'),['-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','fast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-movflags','+faststart']);
     run('bash',[fileURLToPath(new URL('./prepare-hls.sh',import.meta.url)),job.video,join(dir,'hls'),...(sharedEncode?['--with-mp4']:[])]);
     job.target.videoVariants=heights.map(size=>({size,url:prefix+'/'+part+'/video-'+size+'.mp4'}));
-    job.target.hls=Object.fromEntries([...(heights.some(h=>h<=240)?['economy']:[]),'low','phone','tablet','desktop'].map(p=>[p,prefix+'/'+part+'/hls/master-'+p+'.m3u8']));
+    job.target.hls=Object.fromEntries([...(heights.some(h=>h<=240)?['economy']:[]),'low','phone','tablet','desktop',...(heights.includes(1080)?['fullhd']:[])].map(p=>[p,prefix+'/'+part+'/hls/master-'+p+'.m3u8']));
     }
     if(job.poster){
       const widths=ladder(dimension(job.poster,'width'),[320,640,960]);

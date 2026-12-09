@@ -22,7 +22,7 @@ async function walk(rel='') {
     if(item.isDirectory()) { await walk(path); continue; }
     if(!item.isFile()) fail(path,'not a regular file');
     const ext=extname(path);
-    if(/^master-(economy|low|phone|tablet|desktop)\.m3u8$/.test(item.name)){masters.push(path);continue;}
+    if(/^master-(economy|low|phone|tablet|desktop|fullhd)\.m3u8$/.test(item.name)){masters.push(path);continue;}
     if(!['.mp4','.ts','.webp'].includes(ext))continue;
     const file=join(root,path);
     const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-protocol_whitelist','file','-show_streams','-of','json',file],{encoding:'utf8',timeout:60000,maxBuffer:1024*1024}));
@@ -44,13 +44,13 @@ async function walk(rel='') {
 }
 await walk();
 for(const path of masters){
-  const cap={economy:240,low:360,phone:480,tablet:720,desktop:1080}[path.match(/master-(\w+)\.m3u8$/)[1]];
+  const cap={economy:240,low:360,phone:480,tablet:720,desktop:1080,fullhd:1080}[path.match(/master-(\w+)\.m3u8$/)[1]];
   const lines=(await readFile(join(root,path),'utf8')).split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   for(let i=0;i<lines.length;i++){
     if(!lines[i].startsWith('#EXT-X-STREAM-INF:'))continue;
     const size=lines[i].match(/(?:[:,])RESOLUTION=(\d+)x(\d+)(?:,|$)/);
     const ref=lines[i+1]?.match(/^(\d+)\/index\.m3u8$/);
-    if(!size||!ref||Number(size[2])>cap||Number(size[2])!==Number(ref[1]))fail(path,'invalid master resolution or cap');
+    if(!size||!ref||Number(size[2])>cap||(path.endsWith('master-fullhd.m3u8')&&Number(size[2])!==1080)||Number(size[2])!==Number(ref[1]))fail(path,'invalid master resolution or cap');
     const segment=path.replace(/master-[^/]+\.m3u8$/,ref[1]+'/seg-00000.ts');
     const actual=info.get(segment);
     if(!actual||actual.width!==Number(size[1])||actual.height!==Number(size[2]))fail(path,'declared resolution differs from segment');

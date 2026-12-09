@@ -34,3 +34,6 @@ for(const [profile,cap] of [['economy',240],['low',360],['phone',480],['tablet',
   if(!selected.length) throw new Error('No suitable rendition for '+profile);
   writeFileSync(join(root,`master-${profile}.m3u8`),'#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n'+selected.map(v=>v.line).join(''));
 }
+
+const fullhd=variants.find(v=>v.height===1080);
+if(fullhd)writeFileSync(join(root,'master-fullhd.m3u8'),'#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n'+fullhd.line);

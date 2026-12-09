@@ -3,8 +3,8 @@ set -euo pipefail
 if [[ "$#" -ne 2 && "$#" -ne 3 ]] || [[ "$#" -eq 3 && "$3" != --with-mp4 ]]; then echo 'Usage: bash scripts/prepare-hls.sh VIDEO NEW_OUTPUT_DIR [--with-mp4]'; exit 2; fi
 shared="${3:-}"
 video="$1"; out="$2"
-segment="${HLS_SEGMENT_SECONDS:-2}"
-if [[ ! "$segment" =~ ^[2-8]$ ]]; then echo 'HLS_SEGMENT_SECONDS must be an integer 2–8'; exit 2; fi
+segment="${HLS_SEGMENT_SECONDS:-1}"
+if [[ ! "$segment" =~ ^[1-8]$ ]]; then echo 'HLS_SEGMENT_SECONDS must be an integer 1–8'; exit 2; fi
 if [[ -e "$out" ]]; then echo 'Output already exists; use a new versioned directory'; exit 2; fi
 source_height=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$video" | head -n 1)
 [[ "$source_height" =~ ^[0-9]+$ ]] && ((source_height >= 2)) || { echo 'Invalid video height'; exit 2; }
