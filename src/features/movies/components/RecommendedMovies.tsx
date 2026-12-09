@@ -8,14 +8,17 @@ interface RecommendedMoviesProps {
 }
 
 const RecommendedMovies: React.FC<RecommendedMoviesProps> = ({ currentMovie, movies }) => {
-  const recommended = movies
-    .filter((movie) => {
-      if (String(movie.id) === String(currentMovie.id)) return false;
-      const hasCommonGenre = movie.genre?.some((g) => currentMovie.genre?.includes(g));
-      return hasCommonGenre;
-    })
-    .sort(() => 0.5 - Math.random())
-    .slice(0, 6);
+  const recommended = React.useMemo(() => {
+    const genres = new Set(currentMovie.genre ?? []);
+    const matches: Movie[] = [];
+    for (const movie of movies) {
+      if (String(movie.id) === String(currentMovie.id)) continue;
+      if (!movie.genre?.some((genre) => genres.has(genre))) continue;
+      matches.push(movie);
+      if (matches.length === 6) break;
+    }
+    return matches;
+  }, [currentMovie, movies]);
 
   if (recommended.length === 0) return null;
 

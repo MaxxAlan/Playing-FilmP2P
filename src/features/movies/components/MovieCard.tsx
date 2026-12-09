@@ -41,4 +41,4 @@ const MovieCard: React.FC<MovieCardProps> = ({ movie, onOpenTrailer }) => {
     </article>
   );
 };
-export default MovieCard;
+export default React.memo(MovieCard);

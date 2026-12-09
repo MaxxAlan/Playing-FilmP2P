@@ -6,7 +6,7 @@ import MovieCardSkeleton from '../components/MovieCardSkeleton.tsx';
 import type { Movie } from '../model/movie.ts';
 import {
   canonicalizeGenres,
-  getMovieSearchScore,
+  createMovieScorer,
   normalizeSearchText,
 } from '../lib/movieSearch.ts';
 
@@ -57,8 +57,9 @@ const SearchPage: React.FC = () => {
   );
 
   const displayedMovies = useMemo(() => {
+    const scoreMovie = createMovieScorer(deferredQuery);
     const ranked = movies
-      .map((movie) => ({ movie, score: getMovieSearchScore(movie, deferredQuery) }))
+      .map((movie) => ({ movie, score: scoreMovie(movie) }))
       .filter(({ movie, score }) => {
         const matchesQuery = !deferredQuery.trim() || score > 0;
         const matchesYear = !year || String(movie.year) === year;

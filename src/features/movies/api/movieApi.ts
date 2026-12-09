@@ -15,9 +15,14 @@ async function loadCatalog(url: string, timeoutMs: number): Promise<Movie[]> {
     const started = performance.now();
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) throw new Error(`Không tải được danh sách phim (HTTP ${response.status}).`);
+    recordMetric('catalog.headers_ms', performance.now() - started);
+    const parseStarted = performance.now();
     const rawData: unknown = await response.json();
+    recordMetric('catalog.body_parse_ms', performance.now() - parseStarted);
     if (!Array.isArray(rawData)) throw new Error('Dữ liệu danh sách phim không hợp lệ.');
+    const mapStarted = performance.now();
     const mapped = (rawData as RawMovie[]).map(mapMovie);
+    recordMetric('catalog.map_ms', performance.now() - mapStarted);
     recordMetric('catalog.total_ms', performance.now() - started);
     return mapped;
   } catch (error) {
