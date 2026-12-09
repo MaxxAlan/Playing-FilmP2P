@@ -1,3 +1,4 @@
+import { createGatewayMetrics } from './gateway-metrics.mjs';
 import { createServer, request, Agent } from 'node:http';
 import { request as secureRequest, Agent as SecureAgent } from 'node:https';
 const upstreams = (process.env.MEDIA_UPSTREAMS || 'http://127.0.0.1:8081,http://127.0.0.1:8082').split(',').map(value => new URL(value.trim()));
@@ -17,12 +18,16 @@ const cors=process.env.MEDIA_CORS_ORIGIN||'*';
 const options={keepAlive:true,maxSockets:socketLimit,maxFreeSockets:Math.min(8,socketLimit),timeout:30000};
 const agents={http:new Agent(options),https:new SecureAgent(options)};
 const activeCount=upstreams.map(()=>0), unavailableUntil=upstreams.map(()=>0);
+const reportMs=Number(process.env.MEDIA_METRICS_INTERVAL_MS ?? 0);
+if(!Number.isInteger(reportMs)||reportMs<0||reportMs>3600000||(reportMs>0&&reportMs<1000))throw new Error('Invalid MEDIA_METRICS_INTERVAL_MS');
+const metrics=createGatewayMetrics(upstreams.length,reportMs);
 let cursor=0;
 const forward=['range','if-range','if-none-match','if-modified-since','accept-encoding','origin','access-control-request-method','access-control-request-headers'];
 const responseHeaders=['content-type','content-length','content-range','content-encoding','accept-ranges','etag','last-modified','cache-control','vary','access-control-allow-origin','access-control-allow-methods','access-control-allow-headers','access-control-expose-headers','timing-allow-origin','x-content-type-options'];
 const server=createServer((req,res)=>{
   if(!['GET','HEAD','OPTIONS'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD, OPTIONS'});res.end();return;}
   if(!req.url?.startsWith('/')||req.url.startsWith('//')){res.writeHead(400);res.end();return;}
+  metrics.request();
   // Preserve capacity for navigation assets while long video requests occupy sockets.
   const light=req.method!=='GET'||/\.(?:webp|avif|jpe?g|png|json|m3u8|vtt)(?:\?|$)/i.test(req.url);
   const requestLimit=light?socketLimit:socketLimit-reserved;
@@ -31,6 +36,7 @@ const server=createServer((req,res)=>{
   res.once('close',()=>cancel());
   const unavailable=()=>{
     if(res.destroyed||res.headersSent)return;
+    metrics.busy();
     res.writeHead(503,{'Retry-After':'2','Cache-Control':'no-store','Content-Type':'text/plain','Access-Control-Allow-Origin':cors,'Access-Control-Expose-Headers':'Retry-After'});res.end('Media origins busy or unavailable');
   };
   function next(){
@@ -41,15 +47,17 @@ const server=createServer((req,res)=>{
     if(!eligible.length){unavailable();return;}
     // Prefer the least busy healthy origin, with round robin ties.
     const index=eligible.reduce((best,i)=>activeCount[i]<activeCount[best]?i:best);
-    tried.add(index);activeCount[index]++;
+    tried.add(index);activeCount[index]++;metrics.attempt(index,activeCount[index]);
+    const began=performance.now();
     const origin=upstreams[index];
     const headers=Object.fromEntries(forward.filter(k=>req.headers[k]!==undefined).map(k=>[k,req.headers[k]]));
     let released=false,settled=false,streaming=false,incoming,timer,call;
-    const release=()=>{if(!released){released=true;activeCount[index]--;}};
+    const release=()=>{if(!released){released=true;activeCount[index]--;metrics.release(index,activeCount[index]);}};
     cancel=()=>{settled=true;clearTimeout(timer);release();if(!res.writableFinished){call?.destroy();incoming?.destroy();}};
     function retry(mark=true){
       if(settled)return;
       settled=true;clearTimeout(timer);release();
+      metrics.retry(index);
       if(mark)unavailableUntil[index]=Date.now()+cooldown;
       call?.destroy();incoming?.destroy();
       if(!res.destroyed)next();
@@ -58,19 +66,27 @@ const server=createServer((req,res)=>{
     call=transport(origin,{path:req.url,method:req.method,headers,agent:origin.protocol==='https:'?agents.https:agents.http},up=>{
       incoming=up;clearTimeout(timer);
       if(settled||res.destroyed){up.destroy();release();return;}
+      metrics.headers(index,performance.now()-began);
       const status=up.statusCode??502;
       if(status>=500){retry();return;}
       if(status===404&&order.some(i=>i!==index&&!tried.has(i)&&activeCount[i]<requestLimit&&unavailableUntil[i]<=Date.now())){retry(false);return;}
       settled=true;streaming=true;unavailableUntil[index]=0;
       const out=Object.fromEntries(responseHeaders.filter(k=>up.headers[k]!==undefined).map(k=>[k,up.headers[k]]));
       res.writeHead(status,{...out,'X-Media-Origin':String(index+1)});
+      let bytes=0;
+      if(reportMs) {
+        up.on('data',chunk=>{bytes+=chunk.length;});
+        res.once('finish',()=>metrics.finish(index,bytes));
+      }
       up.once('end',release);up.once('close',release);
       up.once('error',()=>{release();res.destroy();});
       up.setTimeout(bodyTimeout,()=>{
         // Headers are committed: never concatenate bytes from another origin.
         // A paused upstream can be caused by a blocked downstream socket,
         // not an unhealthy origin. Close the slow transfer without quarantining it.
-        if (!res.writableNeedDrain && !up.isPaused()) unavailableUntil[index]=Date.now()+cooldown;
+        const blocked=res.writableNeedDrain || up.isPaused();
+        metrics.timeout(index,blocked);
+        if (!blocked) unavailableUntil[index]=Date.now()+cooldown;
         release();up.destroy();res.destroy();
       });
       up.pipe(res);
@@ -81,5 +97,5 @@ const server=createServer((req,res)=>{
   }
   next();
 });
-server.on('close',()=>{agents.http.destroy();agents.https.destroy();});
+server.on('close',()=>{metrics.close();agents.http.destroy();agents.https.destroy();});
 server.listen(Number(process.env.MEDIA_GATEWAY_PORT || 8080),process.env.MEDIA_HOST || '127.0.0.1',()=>console.log(server.address()));
