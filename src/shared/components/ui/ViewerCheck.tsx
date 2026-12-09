@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { checkViewer } from '../../lib/viewerCheck.ts';
-import { deviceKind } from '../../lib/deviceProfile.ts';
+import { deviceKind, devicePlatform, constrainedDevice, deviceProfile } from '../../lib/deviceProfile.ts';
 import { performanceSnapshot } from '../../lib/performance.ts';
 
 export default function ViewerCheck() {
@@ -8,7 +8,7 @@ export default function ViewerCheck() {
   const [report, setReport] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
   function capture() {
-    setReport(JSON.stringify({ profile: deviceKind, build: import.meta.env.MODE, viewport: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio }, ...performanceSnapshot() }, null, 2));
+    setReport(JSON.stringify({ profile: deviceKind, platform: devicePlatform, constrainedDevice, limits: deviceProfile, build: import.meta.env.MODE, viewport: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio }, ...performanceSnapshot() }, null, 2));
     setCopyStatus('');
   }
   return <details className="mt-3 rounded border border-border p-3 text-sm">

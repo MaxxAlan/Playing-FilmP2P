@@ -1,4 +1,4 @@
-import { deviceKind, networkHints } from '../../../shared/lib/deviceProfile.ts';
+import { deviceKind, networkHints, constrainedDevice } from '../../../shared/lib/deviceProfile.ts';
 import { getPlaybackEngine, hlsBufferPolicy, isHlsUrl, shouldDeferPlayback } from '../lib/hlsPolicy.ts';
 import { recordMetric } from '../../../shared/lib/performance.ts';
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -97,7 +97,7 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
     void import('hls.js').then(({ default: Hls }) => {
       if (disposed) return;
       if (!Hls.isSupported()) { fail(); return; }
-      const hls = new Hls(hlsBufferPolicy(deviceKind, networkHints()?.saveData));
+      const hls = new Hls(hlsBufferPolicy(deviceKind, Boolean(networkHints()?.saveData || constrainedDevice)));
       destroy = () => hls.destroy();
       let recovered = false;
       hls.on(Hls.Events.ERROR, (_event, data) => {
