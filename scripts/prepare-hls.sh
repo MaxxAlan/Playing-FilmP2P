@@ -28,15 +28,4 @@ for spec in '360 700 900' '480 1200 1500' '720 2400 3000' '1080 4200 5200'; do
   fi
   heights+=("$height")
 done
-for profile in low phone tablet desktop; do
-  case "$profile" in low) cap=360;; phone) cap=480;; tablet) cap=720;; desktop) cap=1080;; esac
-  master="$out/master-$profile.m3u8"
-  printf '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n' > "$master"
-  for height in "${heights[@]}"; do
-    ((height <= cap)) || continue
-    # Calculate peak and average segment bitrate from the actual encoded files.
-    read -r peak average < <(awk -F: '/^#EXTINF:/{d=$2+0;next} /^[^#]/{print d,$0}' "$out/$height/index.m3u8" | while read -r duration name; do printf '%s %s\n' "$duration" "$(wc -c < "$out/$height/$name")"; done | awk '{if($1>0){r=$2*8/$1;if(r>p)p=r;s+=$2*8;t+=$1}} END{if(t>0)printf "%.0f %.0f\n",p*1.1,s/t}')
-    resolution=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$out/$height/seg-00000.ts" | head -n 1)
-    printf '#EXT-X-STREAM-INF:BANDWIDTH=%s,AVERAGE-BANDWIDTH=%s,RESOLUTION=%s\n%s/index.m3u8\n' "$peak" "$average" "$resolution" "$height" >> "$master"
-  done
-done
+node "$(dirname "${BASH_SOURCE[0]}")/write-hls-masters.mjs" "$out" "${heights[@]}"

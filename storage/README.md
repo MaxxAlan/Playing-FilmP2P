@@ -48,3 +48,5 @@ Append `--shared-encode` to `npm run storage:migrate -- CATALOG MANIFEST ROOT_A 
 
 ### Codec and decode acceptance
 Run `npm run storage:verify-codecs -- RELEASE_ROOT RELEASE_URL` on trusted generated local releases after structural verification. Add `--decode` to decode each MP4, TS and WebP file fully with FFmpeg; add `--poster-only` for independent poster releases. Checks H.264/yuv420p, AAC if present, encoded dimensions, WebP widths, master resolution declarations and low/phone/tablet/desktop caps. Requires FFmpeg and FFprobe installed. Full decode is CPU-intensive and is not a browser playback, cross-rendition switching, audio-preservation, duration or perceptual-quality test. It is not automatically run during migration. External legacy assets are not tested.
+
+Master playlist generation now requires Node.js in addition to FFmpeg/FFprobe/Bash. The generator reads segment sizes once per rendition and reuses the resulting bitrate/resolution metadata for all four profiles. It rejects missing/empty segments and invalid durations in the generated VOD playlists. The conservative peak estimate rounds upward; this is not a full HLS conformance validator.
