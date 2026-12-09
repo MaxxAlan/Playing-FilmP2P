@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { installDispatch } from './device-dispatch.mjs';
 const vite = fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url));
 const measure = fileURLToPath(new URL('./measure-builds.mjs',import.meta.url));
 function run(args) {
@@ -13,4 +14,5 @@ for(const mode of devices){
   console.log('Building public web profile: '+mode);
   run([vite,'build','--mode',mode,'--base','/devices/'+mode+'/','--outDir','dist/devices/'+mode,'--emptyOutDir']);
 }
+await installDispatch('dist');
 run([measure,'dist',...devices.map(mode=>'dist/devices/'+mode)]);
