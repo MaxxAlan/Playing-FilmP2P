@@ -56,14 +56,16 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     setIsLoading(Boolean(source));
     setIsSlow(false);
     setSubtitleState(isDirectVideo && subtitles.length > 0 ? 'loading' : 'idle');
+  }, [source, isDirectVideo, subtitles.length, reloadKey]);
 
-    if (!source) return;
+  useEffect(() => {
+    if (!source || !isLoading) return;
     const timer = window.setTimeout(() => {
       setIsLoading(false);
       setIsSlow(true);
     }, 12000);
     return () => window.clearTimeout(timer);
-  }, [source, isDirectVideo, subtitles.length, reloadKey]);
+  }, [source, isLoading, reloadKey]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -195,7 +197,10 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               playsInline
               preload="metadata"
               onCanPlay={markReady}
-              onWaiting={() => setIsLoading(true)}
+              onWaiting={() => {
+                setIsSlow(false);
+                setIsLoading(true);
+              }}
               onPlaying={markReady}
               onError={() => {
                 setIsLoading(false);
