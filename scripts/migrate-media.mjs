@@ -1,13 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
+import { verifyRelease } from './verify-release.mjs';
 
-const [catalogFile, manifestFile, rootA, rootB, release, base] = process.argv.slice(2);
+const [catalogFile, manifestFile, rootA, rootB, release, base, option] = process.argv.slice(2);
 if (!rootA || !rootB || !base || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(release ?? '')) throw new Error('Usage: migrate-media.mjs CATALOG MANIFEST ROOT_A ROOT_B RELEASE HTTPS_MEDIA_BASE');
+if (option !== undefined && option !== '--plan') throw new Error('Unknown option: '+option);
 const url = new URL(base);
 if (url.username || url.password || url.search || url.hash || !(url.protocol === 'https:' || url.protocol === 'http:' && ['localhost','127.0.0.1'].includes(url.hostname))) throw new Error('HTTPS media base required (loopback HTTP for tests only)');
 const prefix = url.href.replace(/\/$/, '') + '/releases/' + release;
@@ -48,7 +50,6 @@ for (const entry of manifest.entries) {
 const destinations=roots.map(r=>join(r,'releases',release));
 for (const dest of destinations) {
   if (await stat(dest).then(()=>true,e=>{if(e.code==='ENOENT')return false;throw e;})) throw new Error('Release already exists: '+dest);
-  await mkdir(dirname(dest),{recursive:true});
 }
 const stages=[],locks=[];
 function run(command,args,capture=false) {
@@ -74,7 +75,18 @@ async function inventory(root,rel=''){
     }else throw new Error('Unexpected file: '+path);
   }return result;
 }
+const planned=[];
+for(const job of jobs){
+  const duration=Number(run('ffprobe',['-v','error','-show_entries','format=duration','-of','csv=p=0',job.video],true));
+  if(!Number.isFinite(duration)||duration<=0) throw new Error('Invalid video duration for '+job.id);
+  const height=dimension(job.video,'height');
+  planned.push({id:job.id,episode:job.episode??null,duration,sourceBytes:(await stat(job.video)).size,heights:ladder(height,[360,480,720,1080]),posterWidths:job.poster?ladder(dimension(job.poster,'width'),[320,640,960]):[]});
+}
+const freeBytes=await Promise.all(roots.map(async root=>{const fs=await statfs(root);return fs.bavail*fs.bsize;}));
+console.log(JSON.stringify({plan:planned,freeBytes,estimateOnly:true}));
+if(option==='--plan') process.exit(0);
 try{
+  for(const dest of destinations) await mkdir(dirname(dest),{recursive:true});
   for(const root of roots){
     const lock=join(root,'.migration-lock-'+release);
     await mkdir(lock); locks.push(lock);
@@ -103,7 +115,9 @@ try{
   await writeFile(join(stages[0],'catalog.json'),data);
   await writeFile(join(stages[0],'catalog.json.gz'),gzipSync(data));
   await writeFile(join(stages[0],'catalog.json.br'),brotliCompressSync(data));
+  await verifyRelease(stages[0],prefix);
   await cp(stages[0],stages[1],{recursive:true,preserveTimestamps:true});
+  await verifyRelease(stages[1],prefix);
   const [a,b]=await Promise.all(stages.map(root=>inventory(root)));
   if(Object.keys(a).length!==Object.keys(b).length||Object.keys(a).some(k=>a[k]!==b[k]))throw new Error('Mirror integrity failed');
   // Catalog URL becomes eligible for activation only after both immutable releases exist.
