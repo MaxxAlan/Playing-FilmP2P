@@ -22,7 +22,14 @@
     "build:tablet": "vite build --mode tablet",
     "build:desktop": "vite build --mode desktop",
     "build:devices": "npm run build:phone && npm run build:tablet && npm run build:desktop",
-    "storage:serve": "node scripts/media-origin.mjs"
+    "storage:serve": "node scripts/media-origin.mjs",
+    "build:ios": "vite build --mode ios",
+    "build:android": "vite build --mode android",
+    "build:ipad": "vite build --mode ipad",
+    "build:android-tablet": "vite build --mode android-tablet",
+    "build:platforms": "npm run build:ios && npm run build:android && npm run build:ipad && npm run build:android-tablet && npm run build:desktop",
+    "storage:prepare-catalog": "node scripts/prepare-catalog.mjs",
+    "measure:builds": "node scripts/measure-builds.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

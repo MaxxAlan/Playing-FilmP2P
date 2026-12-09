@@ -11,6 +11,10 @@ describe('media variants', () => {
     expect(selectVariant(variants, 360)).toBe('sd.mp4');
     expect(selectVariant(undefined, 480)).toBeUndefined();
   });
+  it('caps image candidates even on high-DPR screens', () => {
+    expect(posterSrcSet([{size:320,url:'small.webp'},{size:960,url:'large.webp'}],320)).toBe('small.webp 320w');
+    expect(posterSrcSet([{size:640,url:'mid.webp'}],320)).toBe('mid.webp 640w');
+  });
   it('builds responsive image candidates', () => {
     expect(posterSrcSet([{size:320,url:'small.webp'}])).toBe('small.webp 320w');
   });

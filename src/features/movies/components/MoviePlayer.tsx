@@ -34,6 +34,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   const videoRef = useRef<IOSVideoElement>(null);
   const startedAt = useRef(performance.now());
   const firstReady = useRef(false);
+  const firstFrame = useRef(false);
   const stallAt = useRef<number | null>(null);
   const [isLoading, setIsLoading] = useState(Boolean(source));
   const [isSlow, setIsSlow] = useState(false);
@@ -60,6 +61,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   useEffect(() => {
     startedAt.current = performance.now();
     firstReady.current = false;
+    firstFrame.current = false;
     stallAt.current = null;
     setIsLoading(Boolean(source));
     setIsSlow(false);
@@ -69,11 +71,16 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   useEffect(() => {
     if (!source || !isLoading) return;
     const timer = window.setTimeout(() => {
+      if (source.kind === 'direct' && source.fallbackUrl && videoUrl === source.url && !firstReady.current) {
+        recordMetric('video.hls_timeout_fallback', 1, 'count');
+        setFailedHlsUrl(source.url);
+        return;
+      }
       setIsLoading(false);
       setIsSlow(true);
     }, 12000);
     return () => window.clearTimeout(timer);
-  }, [source, isLoading, reloadKey]);
+  }, [source, videoUrl, isLoading, reloadKey]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -221,7 +228,8 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               onPlaying={() => {
                 markReady();
                 const video = videoRef.current;
-                if (video && typeof video.requestVideoFrameCallback === 'function') {
+                if (!firstFrame.current && video && typeof video.requestVideoFrameCallback === 'function') {
+                  firstFrame.current = true;
                   const start = startedAt.current;
                   video.requestVideoFrameCallback(() => recordMetric('video.frame_after_source_ms', performance.now() - start));
                 }

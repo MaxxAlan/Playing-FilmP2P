@@ -6,6 +6,8 @@ export const profiles = {
 export type DeviceProfile = keyof typeof profiles;
 
 export function resolveProfile(mode: string, width: number, touch: boolean): DeviceProfile {
+  if (mode === 'ios' || mode === 'android') return 'phone';
+  if (mode === 'ipad' || mode === 'android-tablet') return 'tablet';
   if (mode === 'phone' || mode === 'tablet' || mode === 'desktop') return mode;
   if (width < 600) return 'phone';
   if (touch && width < 1400) return 'tablet';
@@ -13,7 +15,7 @@ export function resolveProfile(mode: string, width: number, touch: boolean): Dev
 }
 export const deviceKind = resolveProfile(
   import.meta.env.MODE,
-  typeof window === 'undefined' ? 1440 : Math.min(window.innerWidth, window.screen.width || window.innerWidth),
+  typeof window === 'undefined' ? 1440 : Math.min(window.innerWidth, window.screen.width || window.innerWidth, window.screen.height || window.innerHeight || window.innerWidth),
   typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0,
 );
 export const deviceProfile = profiles[deviceKind];
@@ -24,4 +26,4 @@ export function initialVideoCap(cap: number, hints?: ConnectionHints): number {
   if (hints?.effectiveType === '3g' || (typeof hints?.downlink === 'number' && hints.downlink > 0 && hints.downlink < 3)) return Math.min(cap, 480);
   return cap;
 }
-export const networkHints = () => (navigator as Navigator & { connection?: ConnectionHints }).connection;
+export const networkHints = () => typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { connection?: ConnectionHints }).connection;

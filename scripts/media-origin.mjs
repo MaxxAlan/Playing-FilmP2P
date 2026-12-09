@@ -19,10 +19,26 @@ const server = createServer(async (req,res) => {
     if(!info.isFile() || !types[extname(file).toLowerCase()]) return end(404);
   } catch {return end(404);}
   if(res.destroyed)return;
-  const size=info.size;
-  const tag='"'+size.toString(16)+'-'+Math.trunc(info.mtimeMs).toString(16)+'"';
   const ext=extname(file).toLowerCase();
-  const base={...headers,'Content-Type':types[ext],'Cache-Control':ext==='.json'||ext==='.m3u8'?'public, max-age=60':'public, max-age=86400',ETag:tag};
+  let encoding;
+  if(ext==='.json' && !req.headers.range){
+    const accepted = new Map(String(req.headers['accept-encoding']||'').split(',').map(part=>{
+      const [name,...params]=part.trim().toLowerCase().split(';');
+      const q=params.find(p=>p.trim().startsWith('q='));
+      return [name.trim(),q?Number(q.trim().slice(2)):1];
+    }));
+    const choices=[['br','br'],['gzip','gz']].filter(([name])=>(accepted.get(name)??accepted.get('*')??0)>0).sort((a,b)=>(accepted.get(b[0])??accepted.get('*')??0)-(accepted.get(a[0])??accepted.get('*')??0));
+    for(const [name,suffix] of choices){
+      try{
+        const candidate=await realpath(file+'.'+suffix);
+        const compressed=await stat(candidate);
+        if(candidate.startsWith(root+sep)&&compressed.isFile()&&compressed.mtimeMs>=info.mtimeMs){file=candidate;info=compressed;encoding=name;break;}
+      }catch{/* use uncompressed representation */}
+    }
+  }
+  const size=info.size;
+  const tag='"'+size.toString(16)+'-'+Math.trunc(info.mtimeMs).toString(16)+'-'+(encoding||'identity')+'"';
+  const base={...headers,'Content-Type':types[ext],'Cache-Control':ext==='.json'||ext==='.m3u8'?'public, max-age=60':'public, max-age=86400',ETag:tag,...(ext==='.json'?{Vary:'Accept-Encoding'}:{}),...(encoding?{'Content-Encoding':encoding,'Accept-Ranges':'none'}:{})};
   if(req.headers['if-none-match']?.split(',').some(v=>v.trim()===tag||v.trim()==='*'))return end(304,base);
   let start=0, last=size-1, status=200;
   if(req.headers.range && (!req.headers['if-range']||req.headers['if-range']===tag)){

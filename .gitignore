@@ -32,3 +32,8 @@ dist-ssr
 /dist-tablet/
 /dist-desktop/
 /media-output/
+
+/dist-ios/
+/dist-android/
+/dist-ipad/
+/dist-android-tablet/

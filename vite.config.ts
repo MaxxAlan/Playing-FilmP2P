@@ -4,10 +4,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+const deviceModes = ['phone', 'tablet', 'desktop', 'ios', 'android', 'ipad', 'android-tablet'];
+const mobileModes = deviceModes.filter(mode => mode !== 'desktop');
+
 export default defineConfig(({ mode }) => ({
   build: {
-    outDir: ['phone', 'tablet', 'desktop'].includes(mode) ? `dist-${mode}` : 'dist',
-    target: mode === 'phone' || mode === 'tablet' ? ['es2020', 'safari15'] : 'es2022',
+    outDir: deviceModes.includes(mode) ? `dist-${mode}` : 'dist',
+    target: mobileModes.includes(mode) || mode === 'production' ? ['es2020', 'safari16.4', 'chrome111'] : 'es2022',
+    cssTarget: ['safari16.4', 'chrome111'],
     manifest: true,
   },
   server: {
