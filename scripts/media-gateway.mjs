@@ -21,6 +21,15 @@ const activeCount=upstreams.map(()=>0), unavailableUntil=upstreams.map(()=>0);
 const reportMs=Number(process.env.MEDIA_METRICS_INTERVAL_MS ?? 0);
 if(!Number.isInteger(reportMs)||reportMs<0||reportMs>3600000||(reportMs>0&&reportMs<1000))throw new Error('Invalid MEDIA_METRICS_INTERVAL_MS');
 const metrics=createGatewayMetrics(upstreams.length,reportMs);
+const byteBalance=process.env.MEDIA_BALANCE_BYTES ?? '0';
+if(!['0','1'].includes(byteBalance))throw new Error('Invalid MEDIA_BALANCE_BYTES');
+const recentBytes=upstreams.map(()=>0);
+let lastDecay=performance.now();
+function decayBytes(){
+  const now=performance.now(),factor=2**(-(now-lastDecay)/10000);
+  for(let i=0;i<recentBytes.length;i++)recentBytes[i]*=factor;
+  lastDecay=now;
+}
 let cursor=0;
 const forward=['range','if-range','if-none-match','if-modified-since','accept-encoding','origin','access-control-request-method','access-control-request-headers'];
 const responseHeaders=['content-type','content-length','content-range','content-encoding','accept-ranges','etag','last-modified','cache-control','vary','access-control-allow-origin','access-control-allow-methods','access-control-allow-headers','access-control-expose-headers','timing-allow-origin','x-content-type-options'];
@@ -46,7 +55,8 @@ const server=createServer((req,res)=>{
     const eligible=(healthy.length?healthy:order).filter(i=>activeCount[i]<requestLimit);
     if(!eligible.length){unavailable();return;}
     // Prefer the least busy healthy origin, with round robin ties.
-    const index=eligible.reduce((best,i)=>activeCount[i]<activeCount[best]?i:best);
+    if(byteBalance==='1')decayBytes();
+    const index=eligible.reduce((best,i)=>activeCount[i]<activeCount[best] || (byteBalance==='1' && activeCount[i]===activeCount[best] && recentBytes[i]<recentBytes[best])?i:best);
     tried.add(index);activeCount[index]++;metrics.attempt(index,activeCount[index]);
     const began=performance.now();
     const origin=upstreams[index];
@@ -74,9 +84,10 @@ const server=createServer((req,res)=>{
       const out=Object.fromEntries(responseHeaders.filter(k=>up.headers[k]!==undefined).map(k=>[k,up.headers[k]]));
       res.writeHead(status,{...out,'X-Media-Origin':String(index+1)});
       let bytes=0;
-      if(reportMs) {
+      if(reportMs || byteBalance==='1') {
         up.on('data',chunk=>{bytes+=chunk.length;});
-        res.once('finish',()=>metrics.finish(index,bytes));
+        if(reportMs)res.once('finish',()=>metrics.finish(index,bytes));
+        if(byteBalance==='1')up.once('close',()=>{decayBytes();recentBytes[index]+=bytes;});
       }
       up.once('end',release);up.once('close',release);
       up.once('error',()=>{release();res.destroy();});

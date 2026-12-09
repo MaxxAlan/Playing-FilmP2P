@@ -51,7 +51,8 @@
     "storage:test-restart": "node scripts/test-dual-restart.mjs",
     "storage:bench-startup": "node scripts/bench-startup.mjs",
     "storage:test-backpressure": "node scripts/test-backpressure.mjs",
-    "storage:test-metrics": "node scripts/test-gateway-metrics.mjs"
+    "storage:test-metrics": "node scripts/test-gateway-metrics.mjs",
+    "storage:test-byte-balance": "node scripts/test-byte-balance.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
