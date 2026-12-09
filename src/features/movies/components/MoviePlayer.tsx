@@ -8,6 +8,7 @@ interface MoviePlayerProps {
   source?: PlaybackSource;
   title: string;
   subtitles?: SubtitleTrack[];
+  autoPlay?: boolean;
 }
 
 type WebkitElement = HTMLDivElement & {
@@ -31,7 +32,7 @@ const DIRECT_VIDEO_PATTERN = /\.(mp4|webm|ogg|m3u8)(?:[?#]|$)/i;
 
 const isPortrait = () => window.matchMedia('(orientation: portrait)').matches;
 
-const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = [] }) => {
+const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = [], autoPlay = false }) => {
   const containerRef = useRef<WebkitElement>(null);
   const videoRef = useRef<IOSVideoElement>(null);
   const startedAt = useRef(performance.now());
@@ -262,6 +263,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               ref={videoRef}
               src={engine === 'native' ? videoUrl : undefined}
               controls
+              autoPlay={autoPlay}
               playsInline
               preload="metadata"
               onCanPlay={markReady}

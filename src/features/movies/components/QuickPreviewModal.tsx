@@ -4,7 +4,7 @@ import type { Movie } from '../model/movie.ts';
 import LazyImage from '../../../shared/components/ui/LazyImage.tsx';
 import StarIcon from '../../../shared/icons/StarIcon.tsx';
 import TrailerModal from '../../trailers/components/TrailerModal.tsx';
-import { movieDetailPath } from '../lib/movieRoutes.ts';
+import { movieDetailPath, publicMovieUrl } from '../lib/movieRoutes.ts';
 
 interface QuickPreviewModalProps {
   movie: Movie | null;
@@ -45,11 +45,16 @@ const QuickPreviewModal: React.FC<QuickPreviewModalProps> = ({
     setIsTrailerModalOpen(true);
   };
 
-  const handleShare = (e: React.MouseEvent) => {
+  const handleShare = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(window.location.origin + '/#' + movieDetailPath(movie.id));
-    setCopiedShare(true);
-    setTimeout(() => setCopiedShare(false), 2000);
+    const url = publicMovieUrl(movie.id);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedShare(true);
+      setTimeout(() => setCopiedShare(false), 2000);
+    } catch {
+      window.prompt('Sao chép link xem phim', url);
+    }
   };
 
   const handleMouseLeaveModal = () => {
