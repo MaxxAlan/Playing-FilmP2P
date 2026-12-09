@@ -1,6 +1,7 @@
 import { deviceKind, networkHints, constrainedDevice } from '../../../shared/lib/deviceProfile.ts';
 import { getPlaybackEngine, hlsBufferPolicy, isHlsUrl, shouldDeferPlayback } from '../lib/hlsPolicy.ts';
 import { recordMetric } from '../../../shared/lib/performance.ts';
+import { captureResume, resumePosition, type ResumeState } from '../lib/playbackSelection.ts';
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlaybackSource, SubtitleTrack } from '../model/movie.ts';
 
@@ -39,7 +40,7 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
   const firstReady = useRef(false);
   const firstFrame = useRef(false);
   const playRequestedAt = useRef<number | null>(null);
-  const resumeAt = useRef(0);
+  const resume = useRef<ResumeState | null>(null);
   const stallAt = useRef<number | null>(null);
   const [isLoading, setIsLoading] = useState(Boolean(source));
   const [isSlow, setIsSlow] = useState(false);
@@ -87,7 +88,7 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
       if (disposed) return;
       if (source?.kind === 'direct' && source.fallbackUrl && videoUrl === source.url) {
         recordMetric('video.hls_fallback', 1, 'count');
-        resumeAt.current = videoRef.current?.currentTime ?? 0;
+        resume.current = captureResume(videoRef.current);
         setFailedHlsUrl(source.url);
       } else {
         setIsLoading(false);
@@ -107,9 +108,9 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
           hls.recoverMediaError();
           return;
         }
+        fail();
         hls.destroy();
         destroy = undefined;
-        fail();
       });
       hls.loadSource(videoUrl);
       hls.attachMedia(video);
@@ -123,7 +124,7 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
     const timer = window.setTimeout(() => {
       if (source.kind === 'direct' && source.fallbackUrl && videoUrl === source.url && !firstReady.current) {
         recordMetric('video.hls_timeout_fallback', 1, 'count');
-        resumeAt.current = videoRef.current?.currentTime ?? 0;
+        resume.current = captureResume(videoRef.current);
         setFailedHlsUrl(source.url);
         return;
       }
@@ -268,19 +269,27 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
               ref={videoRef}
               src={engine === 'native' ? videoUrl : undefined}
               controls
-              autoPlay={autoPlay}
+              autoPlay={resume.current ? resume.current.play : autoPlay}
               playsInline
               preload="metadata"
               onLoadedMetadata={(event) => {
-                if (resumeAt.current > 0 && Number.isFinite(event.currentTarget.duration)) {
-                  event.currentTarget.currentTime = Math.min(resumeAt.current, Math.max(0,event.currentTarget.duration - 0.1));
-                  resumeAt.current = 0;
+                const state = resume.current;
+                if (!state) return;
+                const video = event.currentTarget;
+                resume.current = null;
+                const target = resumePosition(state.time, video.duration);
+                if (target !== undefined) {
+                  try { video.currentTime = target; } catch { /* seek not supported yet */ }
                 }
+                if (state.play) void video.play().catch(() => { /* browser requires manual playback */ });
+                else video.pause();
               }}
               onPlay={() => { if (playRequestedAt.current === null) playRequestedAt.current = performance.now(); }}
               onCanPlay={markReady}
               onWaiting={() => {
-                if (firstReady.current && !videoRef.current?.paused && !videoRef.current?.seeking && stallAt.current === null) stallAt.current = performance.now();
+                const video = videoRef.current;
+                if (video?.paused || video?.seeking) return;
+                if (firstReady.current && stallAt.current === null) stallAt.current = performance.now();
                 setIsSlow(false);
                 setIsLoading(true);
               }}
@@ -301,7 +310,7 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
               onError={() => {
                 if (source.kind === 'direct' && source.fallbackUrl && videoUrl === source.url) {
                   recordMetric('video.hls_fallback', 1, 'count');
-                  resumeAt.current = videoRef.current?.currentTime ?? 0;
+                  resume.current = captureResume(videoRef.current);
         setFailedHlsUrl(source.url);
                   return;
                 }
@@ -410,7 +419,7 @@ const ActiveMoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitle
           {isSlow ? (
             <button
               type="button"
-              onClick={() => { setFailedHlsUrl(''); setReloadKey((key) => key + 1); }}
+              onClick={() => { resume.current = captureResume(videoRef.current); setFailedHlsUrl(''); setReloadKey((key) => key + 1); }}
               className="font-semibold text-amber-300 underline underline-offset-4"
             >
               Nguồn chậm — tải lại

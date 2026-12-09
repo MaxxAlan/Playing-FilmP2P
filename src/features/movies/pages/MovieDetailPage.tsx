@@ -1,10 +1,11 @@
 import { posterSrcSet, selectVariant } from '../../../shared/lib/mediaVariants.ts';
-import { deviceKind, deviceProfile, initialVideoCap, networkHints } from '../../../shared/lib/deviceProfile.ts';
+import { deviceProfile, initialVideoCap, networkHints } from '../../../shared/lib/deviceProfile.ts';
 import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { useMovies } from '../hooks/useMovies.ts';
 import Spinner from '../../../shared/components/ui/Spinner.tsx';
 import { episodeIndex, publicMovieUrl } from '../lib/movieRoutes.ts';
+import { selectPlayback } from '../lib/playbackSelection.ts';
 import RecommendedMovies from '../components/RecommendedMovies.tsx';
 import StarIcon from '../../../shared/icons/StarIcon.tsx';
 import LazyImage from '../../../shared/components/ui/LazyImage.tsx';
@@ -47,10 +48,7 @@ const MovieDetailPage: React.FC = () => {
   const playerSource = useMemo(() => {
     const active = selectedEpisode ?? movie;
     const cap = initialVideoCap(deviceProfile.videoHeight, networkHints());
-    const mp4 = selectVariant(active?.videoVariants, cap);
-    const playlist = cap <= 360 ? active?.hls?.low ?? (!mp4 ? active?.hls?.phone : undefined) : active?.hls?.[cap <= 480 ? 'phone' : deviceKind];
-    return playlist ? { kind: 'direct' as const, url: playlist, format: 'hls' as const, ...(mp4 ? { fallbackUrl: mp4 } : {}) } :
-      mp4 ? { kind: 'direct' as const, url: mp4, format: 'video' as const } : active?.playback;
+    return selectPlayback(active, cap);
   }, [movie, selectedEpisode]);
 
   const activeSubtitles = selectedEpisode ? selectedEpisode.subtitles : movie?.subtitles;
