@@ -11,7 +11,11 @@ source_height=$(ffprobe -v error -select_streams v:0 -show_entries stream=height
 keyframes=$((segment*24))
 mkdir -p "$out"
 heights=()
-for spec in '360 700 900' '480 1200 1500' '720 2400 3000' '1080 4200 5200'; do
+economy="${HLS_ECONOMY:-0}"
+[[ "$economy" == 0 || "$economy" == 1 ]] || { echo 'HLS_ECONOMY must be 0 or 1'; exit 2; }
+specs=('360 700 900' '480 1200 1500' '720 2400 3000' '1080 4200 5200')
+if [[ "$economy" == 1 ]]; then specs=('240 300 400' "${specs[@]}"); fi
+for spec in "${specs[@]}"; do
   read -r height rate peak <<< "$spec"
   if ((height > source_height)); then
     if ((${#heights[@]})); then continue; fi

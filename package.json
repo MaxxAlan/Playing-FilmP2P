@@ -48,7 +48,8 @@
     "storage:audit-posters": "node scripts/audit-poster-sizes.mjs",
     "test:device-dispatch": "node scripts/test-device-dispatch.mjs",
     "storage:verify-codecs": "node scripts/verify-codecs.mjs",
-    "storage:test-restart": "node scripts/test-dual-restart.mjs"
+    "storage:test-restart": "node scripts/test-dual-restart.mjs",
+    "storage:bench-startup": "node scripts/bench-startup.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

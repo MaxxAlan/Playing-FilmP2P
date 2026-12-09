@@ -13,6 +13,9 @@ if (!rootA || !rootB || !base || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(releas
 if (options.some(option=>!['--plan','--poster-only','--shared-encode'].includes(option))) throw new Error('Unknown option');
 const posterOnly=options.includes('--poster-only');
 const sharedEncode=options.includes('--shared-encode');
+const economy=process.env.HLS_ECONOMY ?? '0';
+if(!['0','1'].includes(economy)) throw new Error('HLS_ECONOMY must be 0 or 1');
+const videoSteps=economy==='1'?[240,360,480,720,1080]:[360,480,720,1080];
 if(posterOnly && sharedEncode) throw new Error('Shared encoding requires video');
 const url = new URL(base);
 if (url.username || url.password || url.search || url.hash || !(url.protocol === 'https:' || url.protocol === 'http:' && ['localhost','127.0.0.1'].includes(url.hostname))) throw new Error('HTTPS media base required (loopback HTTP for tests only)');
@@ -94,7 +97,7 @@ for(const job of jobs){
   const duration=Number(run('ffprobe',['-v','error','-show_entries','format=duration','-of','csv=p=0',job.video],true));
   if(!Number.isFinite(duration)||duration<=0) throw new Error('Invalid video duration for '+job.id);
   const height=dimension(job.video,'height');
-  planned.push({id:job.id,episode:job.episode??null,duration,sourceBytes:(await stat(job.video)).size,heights:ladder(height,[360,480,720,1080]),posterWidths:job.poster?ladder(dimension(job.poster,'width'),[320,640,960]):[]});
+  planned.push({id:job.id,episode:job.episode??null,duration,sourceBytes:(await stat(job.video)).size,heights:ladder(height,videoSteps),posterWidths:job.poster?ladder(dimension(job.poster,'width'),[320,640,960]):[]});
 }
 const freeBytes=await Promise.all(roots.map(async root=>{const fs=await statfs(root);return fs.bavail*fs.bsize;}));
 console.log(JSON.stringify({plan:planned,freeBytes,estimateOnly:true}));
@@ -112,7 +115,7 @@ try{
   for(const job of jobs){
     const relative='movies/'+token(job.id), part=relative+'/'+(job.episode?'ep-'+job.episode:'film');
     await mkdir(join(stages[0],relative),{recursive:true});
-    const heights=posterOnly?[]:ladder(dimension(job.video,'height'),[360,480,720,1080]);
+    const heights=posterOnly?[]:ladder(dimension(job.video,'height'),videoSteps);
     if(!posterOnly){
     const dir=join(stages[0],part);await mkdir(dir,{recursive:true});
     if(!sharedEncode) for(const h of heights)encode(job.video,'scale=-2:'+h,join(dir,'video-'+h+'.mp4'),['-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','fast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-movflags','+faststart']);
