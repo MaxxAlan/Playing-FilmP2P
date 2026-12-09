@@ -1,6 +1,6 @@
 import { selectVariant } from '../../../shared/lib/mediaVariants.ts';
 import { deviceKind, deviceProfile, initialVideoCap, networkHints } from '../../../shared/lib/deviceProfile.ts';
-﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { useMovies } from '../hooks/useMovies.ts';
 import Spinner from '../../../shared/components/ui/Spinner.tsx';
@@ -8,7 +8,7 @@ import type { Episode } from '../model/movie.ts';
 import RecommendedMovies from '../components/RecommendedMovies.tsx';
 import StarIcon from '../../../shared/icons/StarIcon.tsx';
 import LazyImage from '../../../shared/components/ui/LazyImage.tsx';
-import TrailerModal from '../../trailers/components/TrailerModal.tsx';
+const TrailerModal = lazy(() => import('../../trailers/components/TrailerModal.tsx'));
 import MoviePlayer from '../components/MoviePlayer.tsx';
 
 const MovieDetailPage: React.FC = () => {
@@ -156,7 +156,7 @@ const MovieDetailPage: React.FC = () => {
       <RecommendedMovies currentMovie={movie} movies={movies} />
 
       {/* Trailer Modal */}
-      {isTrailerModalOpen && <TrailerModal
+      {isTrailerModalOpen && <Suspense fallback={<p role="status">Đang tải trailer…</p>}><TrailerModal
         movie={movie}
         isOpen={isTrailerModalOpen}
         onClose={() => setIsTrailerModalOpen(false)}
@@ -164,7 +164,7 @@ const MovieDetailPage: React.FC = () => {
           setIsTrailerModalOpen(false);
           scrollToPlayer();
         }}
-      />}
+      /></Suspense>}
     </div>
   );
 };

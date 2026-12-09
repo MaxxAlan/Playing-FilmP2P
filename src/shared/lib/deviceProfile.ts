@@ -15,7 +15,7 @@ export function resolveProfile(mode: string, width: number, touch: boolean): Dev
 }
 export const deviceKind = resolveProfile(
   import.meta.env.MODE,
-  typeof window === 'undefined' ? 1440 : Math.min(window.innerWidth, window.screen.width || window.innerWidth, window.screen.height || window.innerHeight || window.innerWidth),
+  typeof window === 'undefined' ? 1440 : (navigator.maxTouchPoints > 0 ? Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight || window.innerWidth) : window.innerWidth),
   typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0,
 );
 export const deviceProfile = profiles[deviceKind];

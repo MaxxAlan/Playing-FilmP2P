@@ -13,6 +13,7 @@ describe('device builds', () => {
     expect(resolveProfile('production', 390, true)).toBe('phone');
     expect(resolveProfile('production', 1024, true)).toBe('tablet');
     expect(resolveProfile('production', 1440, false)).toBe('desktop');
+    expect(resolveProfile('production', 810, true)).toBe('tablet');
     expect(profiles.phone.pageSize).toBeLessThan(profiles.desktop.pageSize);
   });
 });

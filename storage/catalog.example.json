@@ -19,6 +19,10 @@
     ],
     "videoVariants": [
       {
+        "size": 360,
+        "url": "https://media.example.com/demo/video-360.mp4"
+      },
+      {
         "size": 480,
         "url": "https://media.example.com/demo/video-480.mp4"
       },
