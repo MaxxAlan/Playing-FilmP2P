@@ -13,6 +13,7 @@ const server = createServer(async (req,res) => {
   let file, info;
   try {
     const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+    if(pathname.split('/').some(part=>part.startsWith('.'))) return end(403);
     file = await realpath(resolve(root,'.'+pathname));
     if(!file.startsWith(root+sep)) return end(403);
     info=await stat(file);

@@ -35,7 +35,8 @@
     "storage:dual": "node scripts/start-dual-storage.mjs",
     "build:public": "node scripts/build-public.mjs",
     "storage:verify": "node scripts/verify-mirrors.mjs",
-    "storage:audit": "node scripts/audit-catalog.mjs"
+    "storage:audit": "node scripts/audit-catalog.mjs",
+    "storage:migrate": "node scripts/migrate-media.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

@@ -37,3 +37,8 @@ dist-ssr
 /dist-android/
 /dist-ipad/
 /dist-android-tablet/
+
+/media-a/
+/media-b/
+/media-input/
+/migration.local.json
