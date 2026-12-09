@@ -1,0 +1,62 @@
+# Run from the repository root: docker compose -f storage/compose.yaml --env-file storage/.env.local up -d
+# Origins must contain the same verified, immutable releases. Never mount raw private inputs.
+x-origin: &origin
+  image: node:22-bookworm-slim
+  user: "1000:1000"
+  read_only: true
+  restart: unless-stopped
+  init: true
+  command: ["node", "/app/media-origin.mjs"]
+  environment:
+    MEDIA_ROOT: /media
+    MEDIA_HOST: 0.0.0.0
+    MEDIA_PORT: "8081"
+    MEDIA_CORS_ORIGIN: "${MEDIA_CORS_ORIGIN:-*}"
+    MEDIA_IMMUTABLE_RELEASES: "${MEDIA_IMMUTABLE_RELEASES:-0}"
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  networks: [media]
+services:
+  origin-a:
+    <<: *origin
+    volumes:
+      - ../scripts:/app:ro
+      - type: bind
+        source: "${MEDIA_ROOT_A:?set an absolute path to verified mirror A}"
+        target: /media
+        read_only: true
+        bind:
+          create_host_path: false
+  origin-b:
+    <<: *origin
+    volumes:
+      - ../scripts:/app:ro
+      - type: bind
+        source: "${MEDIA_ROOT_B:?set an absolute path to verified mirror B}"
+        target: /media
+        read_only: true
+        bind:
+          create_host_path: false
+  gateway:
+    image: node:22-bookworm-slim
+    user: "1000:1000"
+    read_only: true
+    restart: unless-stopped
+    init: true
+    command: ["node", "/app/media-gateway.mjs"]
+    environment:
+      MEDIA_HOST: 0.0.0.0
+      MEDIA_GATEWAY_PORT: "8080"
+      MEDIA_UPSTREAMS: http://origin-a:8081,http://origin-b:8081
+      MEDIA_MAX_SOCKETS: "${MEDIA_MAX_SOCKETS:-64}"
+    volumes:
+      - ../scripts:/app:ro
+    ports:
+      - "127.0.0.1:${MEDIA_GATEWAY_PORT:-8080}:8080"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [media]
+networks:
+  media:

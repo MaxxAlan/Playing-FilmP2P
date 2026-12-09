@@ -5,20 +5,38 @@ import { resolve, sep, extname } from 'node:path';
 const root = await realpath(process.env.MEDIA_ROOT || 'media-output');
 const types = {'.mp4':'video/mp4','.webp':'image/webp','.json':'application/json','.vtt':'text/vtt','.m3u8':'application/vnd.apple.mpegurl','.ts':'video/mp2t','.m4s':'video/iso.segment'};
 const origin = process.env.MEDIA_CORS_ORIGIN || '*';
+// Opt in only for verified, immutable release directories on a trusted filesystem.
+const immutable = process.env.MEDIA_IMMUTABLE_RELEASES === '1';
+const limit = 4096, ttl = 60000;
+const metadata = new Map();
+const versioned = pathname => /^\/releases\/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\//.test(pathname);
+async function lookup(pathname) {
+  const cacheable = immutable && versioned(pathname);
+  const hit = cacheable && metadata.get(pathname);
+  if (hit && hit.expires > Date.now()) {
+    metadata.delete(pathname); metadata.set(pathname,hit);
+    return hit;
+  }
+  const file = await realpath(resolve(root,'.'+pathname));
+  if(!file.startsWith(root+sep)) throw Object.assign(new Error('Outside root'),{status:403});
+  if(cacheable && file!==resolve(root,'.'+pathname)) throw Object.assign(new Error('Immutable release aliases are not allowed'),{status:403});
+  const info=await stat(file);
+  if(!info.isFile() || !types[extname(file).toLowerCase()]) throw new Error('Unsupported file');
+  const value={file,info,expires:Date.now()+ttl};
+  if(cacheable){metadata.delete(pathname);metadata.set(pathname,value);if(metadata.size>limit)metadata.delete(metadata.keys().next().value);}
+  return value;
+}
 const server = createServer(async (req,res) => {
   const headers = {'Access-Control-Allow-Origin':origin,'Timing-Allow-Origin':origin,'Accept-Ranges':'bytes','Access-Control-Expose-Headers':'Content-Length, Content-Range, Accept-Ranges, ETag','X-Content-Type-Options':'nosniff'};
   const end = (status,extra={}) => {res.writeHead(status,{...headers,...extra});res.end();};
   if(req.method==='OPTIONS') return end(204,{'Access-Control-Allow-Methods':'GET, HEAD, OPTIONS','Access-Control-Allow-Headers':'Range, If-None-Match, If-Range'});
   if(!['GET','HEAD'].includes(req.method)) return end(405,{Allow:'GET, HEAD, OPTIONS'});
-  let file, info;
+  let file, info, pathname;
   try {
-    const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+    pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname);
     if(pathname.split('/').some(part=>part.startsWith('.'))) return end(403);
-    file = await realpath(resolve(root,'.'+pathname));
-    if(!file.startsWith(root+sep)) return end(403);
-    info=await stat(file);
-    if(!info.isFile() || !types[extname(file).toLowerCase()]) return end(404);
-  } catch {return end(404);}
+    ({file,info}=await lookup(pathname));
+  } catch (error) {return end(error.status===403?403:404);}
   if(res.destroyed)return;
   const ext=extname(file).toLowerCase();
   let encoding;
@@ -39,7 +57,7 @@ const server = createServer(async (req,res) => {
   }
   const size=info.size;
   const tag='"'+size.toString(16)+'-'+Math.trunc(info.mtimeMs).toString(16)+'-'+(encoding||'identity')+'"';
-  const base={...headers,'Content-Type':types[ext],'Cache-Control':ext==='.json'||ext==='.m3u8'?'public, max-age=60':'public, max-age=86400',ETag:tag,...(ext==='.json'?{Vary:'Accept-Encoding'}:{}),...(encoding?{'Content-Encoding':encoding,'Accept-Ranges':'none'}:{})};
+  const base={...headers,'Content-Type':types[ext],'Cache-Control':immutable&&versioned(pathname)?'public, max-age=31536000, immutable':ext==='.json'||ext==='.m3u8'?'public, max-age=60':'public, max-age=86400',ETag:tag,...(ext==='.json'?{Vary:'Accept-Encoding'}:{}),...(encoding?{'Content-Encoding':encoding,'Accept-Ranges':'none'}:{})};
   if(req.headers['if-none-match']?.split(',').some(v=>v.trim()===tag||v.trim()==='*'))return end(304,base);
   let start=0, last=size-1, status=200;
   if(req.headers.range && (!req.headers['if-range']||req.headers['if-range']===tag)){
