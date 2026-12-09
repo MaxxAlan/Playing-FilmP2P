@@ -1,0 +1,35 @@
+[
+  {
+    "id": "owned-demo",
+    "title": "Demo — replace with licensed content",
+    "poster": "https://media.example.com/demo/poster-640.webp",
+    "posterVariants": [
+      {
+        "size": 320,
+        "url": "https://media.example.com/demo/poster-320.webp"
+      },
+      {
+        "size": 640,
+        "url": "https://media.example.com/demo/poster-640.webp"
+      },
+      {
+        "size": 960,
+        "url": "https://media.example.com/demo/poster-960.webp"
+      }
+    ],
+    "videoVariants": [
+      {
+        "size": 480,
+        "url": "https://media.example.com/demo/video-480.mp4"
+      },
+      {
+        "size": 720,
+        "url": "https://media.example.com/demo/video-720.mp4"
+      },
+      {
+        "size": 1080,
+        "url": "https://media.example.com/demo/video-1080.mp4"
+      }
+    ]
+  }
+]

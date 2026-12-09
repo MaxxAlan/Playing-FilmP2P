@@ -1,7 +1,7 @@
 import type { Movie } from '../model/movie.ts';
 import { mapMovie, type RawMovie } from './movieMapper.ts';
 
-const MOVIES_URL = 'https://raw.githubusercontent.com/crytals-sc/json-link/main/movies.json';
+const MOVIES_URL = import.meta.env.VITE_CATALOG_URL?.trim() || 'https://raw.githubusercontent.com/crytals-sc/json-link/main/movies.json';
 const REQUEST_TIMEOUT_MS = 15000;
 
 let cachedMovies: Movie[] | null = null;

@@ -1,3 +1,5 @@
+import { selectVariant } from '../../../shared/lib/mediaVariants.ts';
+import { deviceProfile } from '../../../shared/lib/deviceProfile.ts';
 ﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { useMovies } from '../hooks/useMovies.ts';
@@ -45,10 +47,11 @@ const MovieDetailPage: React.FC = () => {
     }
   }, [movie, searchParams, location]);
 
-  const playerSource = useMemo(() => selectedEpisode ? selectedEpisode.playback : movie?.playback, [
-    movie,
-    selectedEpisode,
-  ]);
+  const playerSource = useMemo(() => {
+    const active = selectedEpisode ?? movie;
+    const url = selectVariant(active?.videoVariants, deviceProfile.videoHeight);
+    return url ? { kind: 'direct' as const, url } : active?.playback;
+  }, [movie, selectedEpisode]);
 
   const activeSubtitles = selectedEpisode?.subtitles?.length
     ? selectedEpisode.subtitles

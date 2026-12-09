@@ -1,3 +1,5 @@
+import { posterSrcSet, selectVariant } from '../../../shared/lib/mediaVariants.ts';
+import { deviceProfile } from '../../../shared/lib/deviceProfile.ts';
 import React, { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Movie } from '../model/movie.ts';
@@ -19,7 +21,7 @@ const MovieCard: React.FC<MovieCardProps> = ({ movie, onOpenTrailer }) => {
   return (
     <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
       <Link to={watchPath} aria-label={`Xem ${movie.title}`} className="relative block aspect-[2/3] overflow-hidden touch-manipulation">
-        <LazyImage src={movie.posterUrl} alt={`Poster ${movie.title}`} placeholderClassName="h-full w-full" className="object-cover" />
+        <LazyImage src={selectVariant(movie.posterVariants, deviceProfile.posterWidth) ?? movie.posterUrl} srcSet={posterSrcSet(movie.posterVariants)} sizes="(max-width: 600px) 45vw, (max-width: 1100px) 30vw, 16vw" alt={`Poster ${movie.title}`} placeholderClassName="h-full w-full" className="object-cover" />
         <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/80 px-2 py-1 text-xs text-white">★ {movie.rating?.toFixed(1) ?? '—'}</span>
         <span className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/80 px-2 py-1 text-xs text-white">{movie.episodes?.length ? `${movie.episodes.length} tập` : 'Phim lẻ'}</span>
       </Link>

@@ -1,3 +1,4 @@
+import { recordMetric } from '../../../shared/lib/performance.ts';
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlaybackSource, SubtitleTrack } from '../model/movie.ts';
 
@@ -31,6 +32,9 @@ const isPortrait = () => window.matchMedia('(orientation: portrait)').matches;
 const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = [] }) => {
   const containerRef = useRef<WebkitElement>(null);
   const videoRef = useRef<IOSVideoElement>(null);
+  const startedAt = useRef(performance.now());
+  const firstReady = useRef(false);
+  const stallAt = useRef<number | null>(null);
   const [isLoading, setIsLoading] = useState(Boolean(source));
   const [isSlow, setIsSlow] = useState(false);
   const [isTheaterMode, setIsTheaterMode] = useState(false);
@@ -53,6 +57,9 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   }, [source]);
 
   useEffect(() => {
+    startedAt.current = performance.now();
+    firstReady.current = false;
+    stallAt.current = null;
     setIsLoading(Boolean(source));
     setIsSlow(false);
     setSubtitleState(isDirectVideo && subtitles.length > 0 ? 'loading' : 'idle');
@@ -100,6 +107,14 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   }, [isTheaterMode]);
 
   const markReady = () => {
+    if (!firstReady.current) {
+      recordMetric(isDirectVideo ? 'video.canplay_ms' : 'iframe.load_ms', performance.now() - startedAt.current);
+      firstReady.current = true;
+    }
+    if (stallAt.current !== null) {
+      recordMetric('video.stall_ms', performance.now() - stallAt.current);
+      stallAt.current = null;
+    }
     setIsLoading(false);
     setIsSlow(false);
   };
@@ -198,6 +213,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               preload="metadata"
               onCanPlay={markReady}
               onWaiting={() => {
+                if (firstReady.current && stallAt.current === null) stallAt.current = performance.now();
                 setIsSlow(false);
                 setIsLoading(true);
               }}

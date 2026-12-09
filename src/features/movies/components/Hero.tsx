@@ -1,3 +1,5 @@
+import { posterSrcSet, selectVariant } from '../../../shared/lib/mediaVariants.ts';
+import { deviceProfile } from '../../../shared/lib/deviceProfile.ts';
 ﻿import React, { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Movie } from '../model/movie.ts';
@@ -61,7 +63,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
         {/* Background Poster */}
         <div className="absolute inset-0">
           <LazyImage
-            src={movie.posterUrl}
+            src={selectVariant(movie.posterVariants, deviceProfile.posterWidth) ?? movie.posterUrl} srcSet={posterSrcSet(movie.posterVariants)} sizes="100vw"
             loading="eager"
             fetchPriority="high"
             alt={`Poster for ${movie.title}`}
