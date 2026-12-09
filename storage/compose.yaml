@@ -13,6 +13,7 @@ x-origin: &origin
     MEDIA_PORT: "8081"
     MEDIA_CORS_ORIGIN: "${MEDIA_CORS_ORIGIN:-*}"
     MEDIA_IMMUTABLE_RELEASES: "${MEDIA_IMMUTABLE_RELEASES:-0}"
+    MEDIA_PAYLOAD_CACHE_MIB: "${MEDIA_PAYLOAD_CACHE_MIB:-0}"
   security_opt:
     - no-new-privileges:true
   cap_drop: [ALL]

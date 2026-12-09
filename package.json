@@ -42,7 +42,8 @@
     "storage:verify-http": "node scripts/verify-http.mjs",
     "storage:test-gateway": "node scripts/test-gateway-load.mjs",
     "storage:test-stall": "node scripts/test-gateway-stall.mjs",
-    "storage:bench": "node scripts/bench-media.mjs"
+    "storage:bench": "node scripts/bench-media.mjs",
+    "storage:test-payload": "node scripts/test-payload.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

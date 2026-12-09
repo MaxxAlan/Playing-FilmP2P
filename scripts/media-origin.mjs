@@ -1,3 +1,4 @@
+import { createPayloadCache } from './payload-cache.mjs';
 import { integrityTags } from './integrity-etag.mjs';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
@@ -10,6 +11,9 @@ const origin = process.env.MEDIA_CORS_ORIGIN || '*';
 // Opt in only for verified, immutable release directories on a trusted filesystem.
 const immutable = process.env.MEDIA_IMMUTABLE_RELEASES === '1';
 const limit = 4096, ttl = 60000;
+const cacheMiB=Number(process.env.MEDIA_PAYLOAD_CACHE_MIB ?? 0);
+if(!Number.isInteger(cacheMiB)||cacheMiB<0||cacheMiB>128)throw new Error('Invalid MEDIA_PAYLOAD_CACHE_MIB');
+const payloads=createPayloadCache(cacheMiB*1024*1024);
 const metadata = new Map();
 const versioned = pathname => /^\/releases\/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\//.test(pathname);
 async function lookup(pathname) {
@@ -69,6 +73,13 @@ const server = createServer(async (req,res) => {
     else {start=Number(m[1]); if(m[2]) last=Math.min(last,Number(m[2]));}
     if(!Number.isSafeInteger(start)||!Number.isSafeInteger(last)||start>last||start>=size) return end(416,{'Content-Range':'bytes */'+size});
     status=206;base['Content-Range']='bytes '+start+'-'+last+'/'+size;
+  }
+  if(immutable && versioned(pathname) && req.method==='GET' && status===200 && !req.headers.range && ['.webp','.m3u8','.ts','.json'].includes(ext)) {
+    try {
+      const data=await payloads.get(file,tag,size);
+      if(res.destroyed)return;
+      if(data){res.writeHead(200,{...base,'Content-Length':size});res.end(data);return;}
+    } catch {if(!res.destroyed)end(500,{'Cache-Control':'no-store'});return;}
   }
   res.writeHead(status,{...base,'Content-Length':Math.max(0,last-start+1)});
   if(req.method==='HEAD'||size===0)return res.end();
