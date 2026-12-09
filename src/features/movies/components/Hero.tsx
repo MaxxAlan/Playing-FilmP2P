@@ -63,7 +63,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
         {/* Background Poster */}
         <div className="absolute inset-0">
           <LazyImage
-            src={selectVariant(movie.posterVariants, deviceProfile.posterWidth) ?? movie.posterUrl} srcSet={posterSrcSet(movie.posterVariants, deviceProfile.posterWidth)} sizes="100vw"
+            fallbackSrc={movie.posterUrl} src={selectVariant(movie.posterVariants, deviceProfile.posterWidth) ?? movie.posterUrl} srcSet={posterSrcSet(movie.posterVariants, deviceProfile.posterWidth)} sizes="100vw"
             loading="eager"
             fetchPriority="high"
             alt={`Poster for ${movie.title}`}
