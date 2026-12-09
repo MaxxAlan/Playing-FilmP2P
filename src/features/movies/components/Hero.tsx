@@ -80,7 +80,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
 
         {/* Movie Info Content */}
         <div className="relative z-10 flex flex-col justify-end h-full p-6 md:p-12 text-white">
-          <div className="max-w-2xl animate-[fade-up_0.6s_ease-out]">
+          <div className={`max-w-2xl ${deviceProfile.heroRotationMs > 0 ? 'motion-safe:animate-[fade-up_0.6s_ease-out]' : ''}`}>
             <h1 className="text-xl md:text-3xl lg:text-4xl font-extrabold mb-2 drop-shadow-lg">
               {movie.title}
             </h1>
@@ -103,7 +103,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
               {movie.genre?.slice(0, 3).map((g) => (
                 <span
                   key={g}
-                  className="text-xs md:text-sm backdrop-blur-sm bg-white/20 px-3 py-1.5 rounded-full font-medium"
+                  className="text-xs md:text-sm bg-black/50 md:bg-white/20 md:backdrop-blur-sm px-3 py-1.5 rounded-full font-medium"
                 >
                   {g}
                 </span>
@@ -124,7 +124,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
 
               <button
                 onClick={() => setIsTrailerModalOpen(true)}
-                className="px-6 py-3.5 backdrop-blur-md bg-white/20 hover:bg-white/30 text-white font-semibold rounded-xl border border-white/30 transition-all duration-300 transform hover:scale-105 shadow-lg flex items-center gap-2"
+                className="px-6 py-3.5 bg-black/50 md:bg-white/20 md:backdrop-blur-md hover:bg-white/30 text-white font-semibold rounded-xl border border-white/30 transition-all duration-300 transform hover:scale-105 shadow-lg flex items-center gap-2"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path

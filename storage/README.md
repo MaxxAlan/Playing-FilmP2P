@@ -36,3 +36,6 @@ The optional fifth argument to `storage:bench` sets assets per type (default 16,
 
 ### Catalog failover latency
 When VITE_CATALOG_FALLBACK_URL names a second verified mirror of the same catalog, the browser starts it after 1000 ms of primary delay or on immediate primary failure. The first validated response wins and the other request is cancelled. Only the winning result may be written to the optional persistent cache. Do not use mismatched releases as equivalent mirrors; verify both published endpoints first. The default single-source behavior is unchanged.
+
+### Reserved light-resource capacity
+`MEDIA_LIGHT_RESERVED` defaults to floor(MEDIA_MAX_SOCKETS / 8) in the Node gateway, with the example Compose configuration set to 8 for 64 sockets per origin. If changing the socket limit in Compose, adjust the reserve to a nonnegative integer smaller than the total. Full GETs of MP4/TS and other non-light paths are admitted only below total minus reserve; GETs of recognized image/catalog/playlist/subtitle paths and HEAD/OPTIONS can use the full limit. This reduces starvation by long video transfers, but does not guarantee capacity against a flood of light requests. Excess still receives 503 with Retry-After. Set reserve to 0 to disable. Run `npm run storage:test-reserve` for the controlled contention test.

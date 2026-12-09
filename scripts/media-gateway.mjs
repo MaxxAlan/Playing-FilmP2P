@@ -8,6 +8,8 @@ function positive(name, fallback, max) {
   return n;
 }
 const socketLimit=positive('MEDIA_MAX_SOCKETS',64,1024);
+const reserved=Number(process.env.MEDIA_LIGHT_RESERVED ?? Math.floor(socketLimit/8));
+if(!Number.isInteger(reserved)||reserved<0||reserved>=socketLimit)throw new Error('Invalid MEDIA_LIGHT_RESERVED');
 const cooldown=positive('MEDIA_COOLDOWN_MS',10000,600000);
 const timeout=positive('MEDIA_CONNECT_TIMEOUT_MS',1500,120000);
 const bodyTimeout=positive('MEDIA_BODY_IDLE_TIMEOUT_MS',30000,600000);
@@ -21,6 +23,9 @@ const responseHeaders=['content-type','content-length','content-range','content-
 const server=createServer((req,res)=>{
   if(!['GET','HEAD','OPTIONS'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD, OPTIONS'});res.end();return;}
   if(!req.url?.startsWith('/')||req.url.startsWith('//')){res.writeHead(400);res.end();return;}
+  // Preserve capacity for navigation assets while long video requests occupy sockets.
+  const light=req.method!=='GET'||/\.(?:webp|avif|jpe?g|png|json|m3u8|vtt)(?:\?|$)/i.test(req.url);
+  const requestLimit=light?socketLimit:socketLimit-reserved;
   const first=cursor++%upstreams.length, tried=new Set();
   let cancel=()=>{};
   res.once('close',()=>cancel());
@@ -32,7 +37,7 @@ const server=createServer((req,res)=>{
     if(res.destroyed)return;
     const order=upstreams.map((_,offset)=>(first+offset)%upstreams.length).filter(i=>!tried.has(i));
     const healthy=order.filter(i=>unavailableUntil[i]<=Date.now());
-    const eligible=(healthy.length?healthy:order).filter(i=>activeCount[i]<socketLimit);
+    const eligible=(healthy.length?healthy:order).filter(i=>activeCount[i]<requestLimit);
     if(!eligible.length){unavailable();return;}
     // Prefer the least busy healthy origin, with round robin ties.
     const index=eligible.reduce((best,i)=>activeCount[i]<activeCount[best]?i:best);
@@ -55,7 +60,7 @@ const server=createServer((req,res)=>{
       if(settled||res.destroyed){up.destroy();release();return;}
       const status=up.statusCode??502;
       if(status>=500){retry();return;}
-      if(status===404&&order.some(i=>i!==index&&!tried.has(i)&&activeCount[i]<socketLimit&&unavailableUntil[i]<=Date.now())){retry(false);return;}
+      if(status===404&&order.some(i=>i!==index&&!tried.has(i)&&activeCount[i]<requestLimit&&unavailableUntil[i]<=Date.now())){retry(false);return;}
       settled=true;streaming=true;unavailableUntil[index]=0;
       const out=Object.fromEntries(responseHeaders.filter(k=>up.headers[k]!==undefined).map(k=>[k,up.headers[k]]));
       res.writeHead(status,{...out,'X-Media-Origin':String(index+1)});

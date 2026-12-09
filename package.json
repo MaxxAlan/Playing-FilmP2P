@@ -43,7 +43,8 @@
     "storage:test-gateway": "node scripts/test-gateway-load.mjs",
     "storage:test-stall": "node scripts/test-gateway-stall.mjs",
     "storage:bench": "node scripts/bench-media.mjs",
-    "storage:test-payload": "node scripts/test-payload.mjs"
+    "storage:test-payload": "node scripts/test-payload.mjs",
+    "storage:test-reserve": "node scripts/test-light-reserve.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",
