@@ -8,9 +8,10 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { verifyRelease } from './verify-release.mjs';
 import { writeIntegrity } from './write-integrity.mjs';
 
-const [catalogFile, manifestFile, rootA, rootB, release, base, option] = process.argv.slice(2);
+const [catalogFile, manifestFile, rootA, rootB, release, base, ...options] = process.argv.slice(2);
 if (!rootA || !rootB || !base || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(release ?? '')) throw new Error('Usage: migrate-media.mjs CATALOG MANIFEST ROOT_A ROOT_B RELEASE HTTPS_MEDIA_BASE');
-if (option !== undefined && option !== '--plan') throw new Error('Unknown option: '+option);
+if (options.some(option=>!['--plan','--poster-only'].includes(option))) throw new Error('Unknown option');
+const posterOnly=options.includes('--poster-only');
 const url = new URL(base);
 if (url.username || url.password || url.search || url.hash || !(url.protocol === 'https:' || url.protocol === 'http:' && ['localhost','127.0.0.1'].includes(url.hostname))) throw new Error('HTTPS media base required (loopback HTTP for tests only)');
 const prefix = url.href.replace(/\/$/, '') + '/releases/' + release;
@@ -35,6 +36,12 @@ for (const entry of manifest.entries) {
   if (entry?.authorized !== true) throw new Error('Each entry needs explicit distribution authorization');
   const id=String(entry.movieId), movie=movies.get(id);
   if (!movie) throw new Error('Unknown movie ID: '+id);
+  if (posterOnly) {
+    if (entry.video !== undefined || entry.episode !== undefined || posterSeen.has(id)) throw new Error('Poster-only entry requires a unique movie ID, poster and no video/episode');
+    jobs.push({id,movie,poster:await localFile(entry.poster)});
+    posterSeen.add(id);
+    continue;
+  }
   const episodic=Array.isArray(movie.episodes)&&movie.episodes.length>0;
   const episode=entry.episode;
   if (episodic ? !Number.isSafeInteger(episode)||episode<1||episode>movie.episodes.length : episode!==undefined) throw new Error('Invalid episode for '+id);
@@ -78,6 +85,10 @@ async function inventory(root,rel=''){
 }
 const planned=[];
 for(const job of jobs){
+  if(posterOnly){
+    planned.push({id:job.id,sourceBytes:(await stat(job.poster)).size,posterWidths:ladder(dimension(job.poster,'width'),[320,640,960])});
+    continue;
+  }
   const duration=Number(run('ffprobe',['-v','error','-show_entries','format=duration','-of','csv=p=0',job.video],true));
   if(!Number.isFinite(duration)||duration<=0) throw new Error('Invalid video duration for '+job.id);
   const height=dimension(job.video,'height');
@@ -85,7 +96,7 @@ for(const job of jobs){
 }
 const freeBytes=await Promise.all(roots.map(async root=>{const fs=await statfs(root);return fs.bavail*fs.bsize;}));
 console.log(JSON.stringify({plan:planned,freeBytes,estimateOnly:true}));
-if(option==='--plan') process.exit(0);
+if(options.includes('--plan')) process.exit(0);
 try{
   for(const dest of destinations) await mkdir(dirname(dest),{recursive:true});
   for(const root of roots){
@@ -98,12 +109,15 @@ try{
   for(const root of roots)stages.push(await mkdtemp(join(root,'.stage-')));
   for(const job of jobs){
     const relative='movies/'+token(job.id), part=relative+'/'+(job.episode?'ep-'+job.episode:'film');
+    await mkdir(join(stages[0],relative),{recursive:true});
+    const heights=posterOnly?[]:ladder(dimension(job.video,'height'),[360,480,720,1080]);
+    if(!posterOnly){
     const dir=join(stages[0],part);await mkdir(dir,{recursive:true});
-    const heights=ladder(dimension(job.video,'height'),[360,480,720,1080]);
     for(const h of heights)encode(job.video,'scale=-2:'+h,join(dir,'video-'+h+'.mp4'),['-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','fast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','96k','-movflags','+faststart']);
     run('bash',[fileURLToPath(new URL('./prepare-hls.sh',import.meta.url)),job.video,join(dir,'hls')]);
     job.target.videoVariants=heights.map(size=>({size,url:prefix+'/'+part+'/video-'+size+'.mp4'}));
     job.target.hls=Object.fromEntries(['low','phone','tablet','desktop'].map(p=>[p,prefix+'/'+part+'/hls/master-'+p+'.m3u8']));
+    }
     if(job.poster){
       const widths=ladder(dimension(job.poster,'width'),[320,640,960]);
       for(const w of widths)encode(job.poster,'scale='+w+':-2',join(stages[0],relative,'poster-'+w+'.webp'),['-frames:v','1','-c:v','libwebp','-quality','75']);
@@ -116,15 +130,15 @@ try{
   await writeFile(join(stages[0],'catalog.json'),data);
   await writeFile(join(stages[0],'catalog.json.gz'),gzipSync(data));
   await writeFile(join(stages[0],'catalog.json.br'),brotliCompressSync(data));
-  await verifyRelease(stages[0],prefix);
+  await verifyRelease(stages[0],prefix,{posterOnly});
   await writeIntegrity(stages[0]);
   await cp(stages[0],stages[1],{recursive:true,preserveTimestamps:true});
-  await verifyRelease(stages[1],prefix);
+  await verifyRelease(stages[1],prefix,{posterOnly});
   const [a,b]=await Promise.all(stages.map(root=>inventory(root)));
   if(Object.keys(a).length!==Object.keys(b).length||Object.keys(a).some(k=>a[k]!==b[k]))throw new Error('Mirror integrity failed');
   // Catalog URL becomes eligible for activation only after both immutable releases exist.
   for(let i=0;i<2;i++)await rename(stages[i],destinations[i]);
-  console.log(JSON.stringify({release,converted:jobs.length,files:Object.keys(a).length,catalogUrl:prefix+'/catalog.json',activated:false}));
+  console.log(JSON.stringify({release,posterOnly,converted:jobs.length,files:Object.keys(a).length,catalogUrl:prefix+'/catalog.json',activated:false}));
 }finally{
   for(const stage of stages)await rm(stage,{recursive:true,force:true});
   for(const lock of locks)await rm(lock,{recursive:true,force:true});

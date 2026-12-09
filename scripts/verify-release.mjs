@@ -3,7 +3,7 @@ import { resolve, sep, dirname, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync, brotliDecompressSync } from 'node:zlib';
 
-export async function verifyRelease(directory, releaseBase) {
+export async function verifyRelease(directory, releaseBase, {posterOnly=false} = {}) {
   const root = await realpath(directory);
   const base = new URL(releaseBase.replace(/\/$/, '') + '/');
   if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error('Invalid release URL');
@@ -14,7 +14,7 @@ export async function verifyRelease(directory, releaseBase) {
   const catalog = JSON.parse(raw);
   if (!Array.isArray(catalog)) throw new Error('Invalid catalog');
   const files = new Map(), visiting = new Set(), visited = new Set();
-  let external = 0, migrated = 0, playlists = 0, segments = 0, variants = 0;
+  let external = 0, migrated = 0, playlists = 0, segments = 0, variants = 0, posters = 0;
   async function file(path) {
     const absolute = resolve(root, path);
     if (!absolute.startsWith(root + sep)) throw new Error('Path escapes release: ' + path);
@@ -56,8 +56,9 @@ export async function verifyRelease(directory, releaseBase) {
     return true;
   }
   for (const movie of catalog) {
-    await check(movie.poster, '.webp');
-    for (const row of movie.posterVariants ?? []) await check(row.url, '.webp');
+    let localPoster = await check(movie.poster, '.webp');
+    for (const row of movie.posterVariants ?? []) if(await check(row.url, '.webp')) localPoster=true;
+    if(localPoster) posters++;
     for (const item of movie.episodes?.length ? movie.episodes : [movie]) {
       let current = false;
       for (const row of item.videoVariants ?? []) if (await check(row.url, '.mp4')) { variants++; current = true; }
@@ -65,12 +66,13 @@ export async function verifyRelease(directory, releaseBase) {
       if (current) migrated++;
     }
   }
-  if (!migrated) throw new Error('No migrated video entries in this release');
-  return { migrated, variants, playlists, segments, files: files.size, bytes: [...files.values()].reduce((a,b)=>a+b,0), externalReferences: external };
+  if (posterOnly ? !posters : !migrated) throw new Error(posterOnly ? 'No migrated posters in this release' : 'No migrated video entries in this release');
+  return { migrated, posters, variants, playlists, segments, files: files.size, bytes: [...files.values()].reduce((a,b)=>a+b,0), externalReferences: external };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [root, base] = process.argv.slice(2);
+  const [root, base, option] = process.argv.slice(2);
+  if(option!==undefined && option!=='--poster-only') throw new Error('Unknown option');
   if (!root || !base) throw new Error('Usage: verify-release.mjs RELEASE_ROOT RELEASE_BASE_URL');
-  console.log(JSON.stringify(await verifyRelease(root, base)));
+  console.log(JSON.stringify(await verifyRelease(root, base, {posterOnly:option==='--poster-only'})));
 }

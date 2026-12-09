@@ -4,7 +4,11 @@ import { readdir, realpath, stat, open } from 'node:fs/promises';
 import { resolve, join, extname } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
-const [directory, releaseUrl, viewer = 'https://xemphimonline.vercel.app'] = process.argv.slice(2);
+const [directory, releaseUrl, ...options] = process.argv.slice(2);
+const posterOnly=options.includes('--poster-only');
+const args=options.filter(x=>x!=='--poster-only');
+if(args.length>1) throw new Error('Unexpected arguments');
+const viewer=args[0] ?? 'https://xemphimonline.vercel.app';
 if (!directory || !releaseUrl) throw new Error('Usage: verify-http.mjs RELEASE_ROOT RELEASE_URL [VIEWER_ORIGIN]');
 const root = await realpath(directory);
 const base = new URL(releaseUrl.replace(/\/$/, '') + '/');
@@ -53,7 +57,7 @@ async function range(path,start,end,size) {
   try{const expected=Buffer.alloc(end-start+1);const {bytesRead}=await fd.read(expected,0,expected.length,start);check(bytesRead===expected.length&&data.equals(expected),'Range mismatch: '+path);}finally{await fd.close();}
 }
 const files=await walk();
-check(files.includes('catalog.json')&&files.some(p=>p.endsWith('.mp4'))&&files.some(p=>p.endsWith('.m3u8')),'Incomplete release');
+check(files.includes('catalog.json')&&(posterOnly?files.some(p=>p.endsWith('.webp')):files.some(p=>p.endsWith('.mp4'))&&files.some(p=>p.endsWith('.m3u8'))),'Incomplete release');
 let next=0;
 async function worker(){
   while(next<files.length){
@@ -83,4 +87,4 @@ const conditional=await request('catalog.json','GET',{'If-None-Match':etag});che
 const preflight=await request('catalog.json','OPTIONS',{'Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'range'});
 check(preflight.status===204&&/\brange\b/i.test(preflight.headers.get('access-control-allow-headers')??''),'CORS preflight failed');
 timings.sort((a,b)=>a-b);
-console.log(JSON.stringify({checked,requests,downloadedBytes:downloaded,p95HeadersMs:+timings[Math.ceil(timings.length*.95)-1].toFixed(2),status:'PASS',mp4Coverage:'first/last 4 KiB only'}));
+console.log(JSON.stringify({checked,requests,downloadedBytes:downloaded,p95HeadersMs:+timings[Math.ceil(timings.length*.95)-1].toFixed(2),status:'PASS',mp4Coverage:posterOnly?'not required':'first/last 4 KiB only'}));

@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "movieId": "example-movie-id",
+      "poster": "./authorized-poster.png",
+      "authorized": false
+    }
+  ]
+}
