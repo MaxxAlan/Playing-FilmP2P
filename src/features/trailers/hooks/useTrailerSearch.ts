@@ -44,6 +44,9 @@ export const useTrailerSearch = () => {
 
       const cached = trailerCache.get(searchQuery);
       if (cached) {
+        requestIdRef.current += 1;
+        currentSearchRef.current = null;
+        setIsLoading(false);
         setTrailers(cached);
         setActiveTrailer(cached[0] || null);
         setError(cached.length > 0 ? null : 'Không tìm thấy trailer phù hợp.');
@@ -53,14 +56,17 @@ export const useTrailerSearch = () => {
       const requestId = ++requestIdRef.current;
       currentSearchRef.current = searchQuery;
       setIsLoading(true);
+      setTrailers([]);
+      setActiveTrailer(null);
       setError(null);
 
       try {
         const results = await searchYouTubeTrailers(query, movieYear, youtubeApiKey);
+        if (trailerCache.size >= 64) trailerCache.delete(trailerCache.keys().next().value!);
         trailerCache.set(searchQuery, results);
         if (requestId === requestIdRef.current) {
           setTrailers(results);
-          setActiveTrailer(results[0] || null);
+          setActiveTrailer(null);
           setError(results.length > 0 ? null : 'Không tìm thấy trailer phù hợp.');
         }
       } catch (searchError) {
@@ -86,7 +92,7 @@ export const useTrailerSearch = () => {
   );
 
   return {
-    trailerId: activeTrailer?.id || trailers[0]?.id || null,
+    trailerId: activeTrailer?.id || null,
     trailers,
     activeTrailer,
     setActiveTrailer,

@@ -58,7 +58,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({ movie, isOpen, onClose, onW
   };
 
   const handleRequestClose = () => {
-    setShowExitPrompt(true);
+    onClose();
   };
 
   const handleConfirmWatchNow = () => {
@@ -77,7 +77,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({ movie, isOpen, onClose, onW
     navigate('/');
   };
 
-  const currentVideoId = activeTrailer?.id || (trailers[0]?.id ?? '');
+  const currentVideoId = activeTrailer?.id || null;
   const youtubeSearchUrl = buildYouTubeSearchUrl(searchQuery || movie.title, movie.year);
 
   return (
@@ -86,7 +86,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({ movie, isOpen, onClose, onW
       onClick={handleRequestClose}
     >
       <div
-        className="relative w-full max-w-3xl bg-card border border-border rounded-2xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-3xl bg-card border border-border rounded-2xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Bar */}
@@ -167,8 +167,7 @@ const TrailerModal: React.FC<TrailerModalProps> = ({ movie, isOpen, onClose, onW
             searchLabel={`Tìm "${movie.title}" trên YouTube ↗`}
             note="Web sẽ không tự phát video ngẫu nhiên không liên quan."
             loadingLabel={`Đang truy vấn YouTube cho trailer phim ${movie.title}...`}
-            autoplay
-            containerClassName="max-w-[80%] mx-auto"
+            containerClassName="w-full mx-auto"
           />
 
           {error && !isLoading && (
@@ -216,6 +215,8 @@ const TrailerModal: React.FC<TrailerModalProps> = ({ movie, isOpen, onClose, onW
                         <div className="relative w-28 aspect-video rounded-lg overflow-hidden flex-shrink-0 bg-black">
                           <img
                             src={video.thumbnailUrl}
+                            loading="lazy"
+                            decoding="async"
                             alt={video.title}
                             className="w-full h-full object-cover"
                           />

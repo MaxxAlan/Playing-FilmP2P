@@ -6,10 +6,7 @@ import type { Episode } from '../model/movie.ts';
 import RecommendedMovies from '../components/RecommendedMovies.tsx';
 import StarIcon from '../../../shared/icons/StarIcon.tsx';
 import LazyImage from '../../../shared/components/ui/LazyImage.tsx';
-import { useTrailerSearch } from '../../trailers/hooks/useTrailerSearch.ts';
-import { buildYouTubeSearchUrl } from '../../trailers/lib/youtube.ts';
 import TrailerModal from '../../trailers/components/TrailerModal.tsx';
-import TrailerPlayer from '../../trailers/components/TrailerPlayer.tsx';
 import MoviePlayer from '../components/MoviePlayer.tsx';
 
 const MovieDetailPage: React.FC = () => {
@@ -21,12 +18,6 @@ const MovieDetailPage: React.FC = () => {
   const [isTrailerModalOpen, setIsTrailerModalOpen] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
 
-  const {
-    trailerId,
-    isLoading: isTrailerLoading,
-    error: trailerError,
-    searchTrailer,
-  } = useTrailerSearch();
 
   const movie = useMemo(() => movies.find((m) => String(m.id) === id), [movies, id]);
 
@@ -38,7 +29,6 @@ const MovieDetailPage: React.FC = () => {
         setSelectedEpisode(null);
       }
 
-      searchTrailer(movie.title, movie.year, movie.trailerUrl);
 
       const isAutoplay =
         searchParams.get('autoplay') === '1' ||
@@ -53,9 +43,9 @@ const MovieDetailPage: React.FC = () => {
         window.scrollTo(0, 0);
       }
     }
-  }, [movie, searchParams, location, searchTrailer]);
+  }, [movie, searchParams, location]);
 
-  const playerSource = useMemo(() => selectedEpisode?.playback ?? movie?.playback, [
+  const playerSource = useMemo(() => selectedEpisode ? selectedEpisode.playback : movie?.playback, [
     movie,
     selectedEpisode,
   ]);
@@ -64,8 +54,6 @@ const MovieDetailPage: React.FC = () => {
     ? selectedEpisode.subtitles
     : movie?.subtitles;
 
-  const activeTrailerYoutubeId = trailerId;
-  const youtubeSearchUrl = movie ? buildYouTubeSearchUrl(movie.title, movie.year) : '';
 
   if (isLoading) return <Spinner />;
   if (error)
@@ -154,20 +142,13 @@ const MovieDetailPage: React.FC = () => {
           </button>
         </div>
 
-        <TrailerPlayer
-          videoId={activeTrailerYoutubeId}
-          title={movie.title}
-          isLoading={isTrailerLoading}
-          error={trailerError}
-          searchUrl={youtubeSearchUrl}
-          containerClassName="max-w-2xl mx-auto"
-        />
+        <p className="text-sm text-muted">Trailer chỉ tải khi bạn mở danh sách.</p>
       </div>
 
       <RecommendedMovies currentMovie={movie} movies={movies} />
 
       {/* Trailer Modal */}
-      <TrailerModal
+      {isTrailerModalOpen && <TrailerModal
         movie={movie}
         isOpen={isTrailerModalOpen}
         onClose={() => setIsTrailerModalOpen(false)}
@@ -175,7 +156,7 @@ const MovieDetailPage: React.FC = () => {
           setIsTrailerModalOpen(false);
           scrollToPlayer();
         }}
-      />
+      />}
     </div>
   );
 };

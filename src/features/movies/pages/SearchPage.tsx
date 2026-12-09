@@ -10,6 +10,9 @@ import {
   normalizeSearchText,
 } from '../lib/movieSearch.ts';
 
+import { deviceProfile } from '../../../shared/lib/deviceProfile.ts';
+import Pagination from '../../../shared/components/ui/Pagination.tsx';
+
 type SortOption = 'relevance' | 'title_asc' | 'title_desc' | 'year_desc' | 'year_asc';
 
 const sortMovies = (movies: Movie[], sort: SortOption, hasQuery: boolean): Movie[] => {
@@ -39,6 +42,7 @@ const SearchPage: React.FC = () => {
   const [sort, setSort] = useState<SortOption>(
     () => (searchParams.get('sort') as SortOption) || 'relevance',
   );
+  const [page, setPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
   const deferredQuery = useDeferredValue(query);
 
@@ -72,6 +76,7 @@ const SearchPage: React.FC = () => {
   }, [movies, deferredQuery, year, selectedGenre, sort]);
 
   const updateUrl = (next: { q?: string; year?: string; genre?: string; sort?: SortOption }) => {
+    setPage(1);
     const params = new URLSearchParams(searchParams);
     const values = {
       q: next.q ?? query,
@@ -98,6 +103,7 @@ const SearchPage: React.FC = () => {
   };
 
   const resetFilters = () => {
+    setPage(1);
     setQuery('');
     setYear('');
     setSelectedGenre('');
@@ -112,6 +118,9 @@ const SearchPage: React.FC = () => {
       </p>
     );
 
+  const totalPages = Math.max(1, Math.ceil(displayedMovies.length / deviceProfile.pageSize));
+  const activePage = Math.min(page, totalPages);
+  const pageMovies = displayedMovies.slice((activePage - 1) * deviceProfile.pageSize, activePage * deviceProfile.pageSize);
   const activeFilterCount =
     Number(Boolean(year)) + Number(Boolean(selectedGenre)) + Number(sort !== 'relevance');
   const hasActiveSearch = Boolean(query || activeFilterCount);
@@ -306,14 +315,17 @@ const SearchPage: React.FC = () => {
           ))}
         </section>
       ) : displayedMovies.length > 0 ? (
+        <>
         <section
           className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 md:gap-6 lg:grid-cols-6 xl:grid-cols-8"
           aria-label="Kết quả tìm phim"
         >
-          {displayedMovies.map((movie) => (
+          {pageMovies.map((movie) => (
             <MovieCard key={movie.id} movie={movie} />
           ))}
         </section>
+        <Pagination currentPage={activePage} totalPages={totalPages} onPageChange={setPage} />
+        </>
       ) : (
         <div className="rounded-2xl border border-border bg-input/40 px-5 py-14 text-center">
           <div className="text-4xl" aria-hidden="true">

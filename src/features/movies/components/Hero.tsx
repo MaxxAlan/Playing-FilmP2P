@@ -1,9 +1,9 @@
-﻿import React, { useState } from 'react';
+﻿import React, { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Movie } from '../model/movie.ts';
 import StarIcon from '../../../shared/icons/StarIcon.tsx';
 import LazyImage from '../../../shared/components/ui/LazyImage.tsx';
-import TrailerModal from '../../trailers/components/TrailerModal.tsx';
+const TrailerModal = lazy(() => import('../../trailers/components/TrailerModal.tsx'));
 import { movieDetailPath } from '../lib/movieRoutes.ts';
 
 interface HeroProps {
@@ -20,7 +20,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
   if (!movie) {
     return (
       <section
-        className="relative w-full h-[60vh] md:h-[70vh] rounded-2xl overflow-hidden my-8 shadow-2xl bg-gray-200 dark:bg-gray-800 animate-pulse"
+        className="relative w-full min-h-[440px] h-[65svh] md:h-[70vh] rounded-2xl overflow-hidden my-8 shadow-2xl bg-gray-200 dark:bg-gray-800 animate-pulse"
         role="region"
         aria-label="Loading featured movie"
       />
@@ -56,12 +56,14 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
         tabIndex={0}
         role="region"
         aria-label={`Featured movie: ${movie.title}`}
-        className="relative w-full h-[60vh] md:h-[70vh] rounded-2xl overflow-hidden my-8 shadow-2xl group cursor-pointer"
+        className="relative w-full min-h-[440px] h-[65svh] md:h-[70vh] rounded-2xl overflow-hidden my-8 shadow-2xl group cursor-pointer"
       >
         {/* Background Poster */}
         <div className="absolute inset-0">
           <LazyImage
             src={movie.posterUrl}
+            loading="eager"
+            fetchPriority="high"
             alt={`Poster for ${movie.title}`}
             className={`w-full h-full object-cover object-center transition-transform duration-[5.999s] ease-linear ${
               isHovering ? 'scale-105' : 'scale-100 animate-[ken-burns_4s_ease-in-out_infinite]'
@@ -144,12 +146,12 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
       </section>
 
       {/* Dynamic YouTube Trailer Modal */}
-      <TrailerModal
+      {isTrailerModalOpen && <Suspense fallback={<p role="status">Đang tải trailer…</p>}><TrailerModal
         movie={movie}
         isOpen={isTrailerModalOpen}
         onClose={() => setIsTrailerModalOpen(false)}
         onWatchNow={handleWatchNow}
-      />
+      /></Suspense>}
     </>
   );
 };

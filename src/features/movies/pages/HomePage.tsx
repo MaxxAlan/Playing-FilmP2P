@@ -9,8 +9,10 @@ import Pagination from '../../../shared/components/ui/Pagination.tsx';
 import Hero from '../components/Hero.tsx';
 import type { Movie } from '../model/movie.ts';
 
-const PAGE_SIZE = 18;
-const HERO_ROTATION_INTERVAL = 3999; // 4 seconds
+import { deviceProfile } from '../../../shared/lib/deviceProfile.ts';
+
+const PAGE_SIZE = deviceProfile.pageSize;
+const HERO_ROTATION_INTERVAL = deviceProfile.heroRotationMs;
 
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -28,8 +30,9 @@ const HomePage: React.FC = () => {
 
     // FIX 2: Chỉ chạy setInterval khi không bị tạm dừng
     let intervalId: NodeJS.Timeout;
-    if (!isHeroPaused) {
+    if (!isHeroPaused && HERO_ROTATION_INTERVAL > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       intervalId = setInterval(() => {
+        if (document.hidden) return;
         const randomIndex = Math.floor(Math.random() * movies.length);
         setFeaturedMovie(movies[randomIndex]);
       }, HERO_ROTATION_INTERVAL);

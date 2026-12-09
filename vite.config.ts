@@ -4,7 +4,12 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  build: {
+    outDir: ['phone', 'tablet', 'desktop'].includes(mode) ? `dist-${mode}` : 'dist',
+    target: mode === 'phone' || mode === 'tablet' ? ['es2020', 'safari15'] : 'es2022',
+    manifest: true,
+  },
   server: {
     port: 3000,
     host: '0.0.0.0',
@@ -19,4 +24,4 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
   },
-});
+}));
