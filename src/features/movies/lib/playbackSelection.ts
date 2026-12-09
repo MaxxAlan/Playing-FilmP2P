@@ -1,7 +1,7 @@
 import type { Episode, Movie, PlaybackSource } from '../model/movie.ts';
 
 type Playable = Pick<Movie | Episode, 'playback' | 'videoVariants' | 'hls'>;
-const tiers = [['low',360],['phone',480],['tablet',720],['desktop',1080]] as const;
+const tiers = [['economy',240],['low',360],['phone',480],['tablet',720],['desktop',1080]] as const;
 
 /** Prefer adaptive streams within the cap, then MP4, then the smallest available stream. */
 export function selectPlayback(active: Playable | undefined, cap: number): PlaybackSource | undefined {

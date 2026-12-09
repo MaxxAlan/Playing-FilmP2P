@@ -28,8 +28,9 @@ const variants = heights.map(height => {
   if(!size||Number(size[2])!==height) throw new Error('Rendition height mismatch');
   return {height,line:`#EXT-X-STREAM-INF:BANDWIDTH=${Math.ceil(peak*1.1)},AVERAGE-BANDWIDTH=${Math.round(total/duration)},RESOLUTION=${resolution}\n${height}/index.m3u8\n`};
 });
-for(const [profile,cap] of [['low',360],['phone',480],['tablet',720],['desktop',1080]]) {
+for(const [profile,cap] of [['economy',240],['low',360],['phone',480],['tablet',720],['desktop',1080]]) {
   const selected=variants.filter(v=>v.height<=cap);
+  if(!selected.length && profile==='economy') continue;
   if(!selected.length) throw new Error('No suitable rendition for '+profile);
   writeFileSync(join(root,`master-${profile}.m3u8`),'#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n'+selected.map(v=>v.line).join(''));
 }

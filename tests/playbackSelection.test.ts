@@ -24,3 +24,13 @@ describe('adaptive playback selection', () => {
     expect(resumePosition(24,Infinity)).toBeUndefined();
   });
 });
+
+describe('economy playback', () => {
+  it('prefers a capped HLS master and compatible MP4 fallback', () => {
+    expect(selectPlayback({hls:{economy:'economy.m3u8',low:'low.m3u8'},videoVariants:[{size:240,url:'240.mp4'},{size:360,url:'360.mp4'}]},240)).toEqual({kind:'direct',url:'economy.m3u8',format:'hls',fallbackUrl:'240.mp4'});
+  });
+  it('retains legacy low HLS when economy assets do not exist', () => {
+    expect(selectPlayback({hls:{low:'low.m3u8'},videoVariants:[{size:360,url:'360.mp4'}]},240)?.kind).toBe('direct');
+    expect(selectPlayback({hls:{low:'low.m3u8'},videoVariants:[{size:360,url:'360.mp4'}]},240)).toMatchObject({url:'low.m3u8',format:'hls'});
+  });
+});

@@ -22,7 +22,7 @@ async function walk(rel='') {
     if(item.isDirectory()) { await walk(path); continue; }
     if(!item.isFile()) fail(path,'not a regular file');
     const ext=extname(path);
-    if(/^master-(low|phone|tablet|desktop)\.m3u8$/.test(item.name)){masters.push(path);continue;}
+    if(/^master-(economy|low|phone|tablet|desktop)\.m3u8$/.test(item.name)){masters.push(path);continue;}
     if(!['.mp4','.ts','.webp'].includes(ext))continue;
     const file=join(root,path);
     const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-protocol_whitelist','file','-show_streams','-of','json',file],{encoding:'utf8',timeout:60000,maxBuffer:1024*1024}));
@@ -44,7 +44,7 @@ async function walk(rel='') {
 }
 await walk();
 for(const path of masters){
-  const cap={low:360,phone:480,tablet:720,desktop:1080}[path.match(/master-(\w+)\.m3u8$/)[1]];
+  const cap={economy:240,low:360,phone:480,tablet:720,desktop:1080}[path.match(/master-(\w+)\.m3u8$/)[1]];
   const lines=(await readFile(join(root,path),'utf8')).split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   for(let i=0;i<lines.length;i++){
     if(!lines[i].startsWith('#EXT-X-STREAM-INF:'))continue;

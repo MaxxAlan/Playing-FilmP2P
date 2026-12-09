@@ -25,10 +25,7 @@ export const deviceKind = resolveProfile(profileMode, width, touch);
 export const constrainedDevice = lowMemoryAndroid(devicePlatform, memory);
 export const deviceProfile = resourceLimits(profiles[deviceKind], constrainedDevice);
 
-export interface ConnectionHints { saveData?: boolean; effectiveType?: string; downlink?: number }
-export function initialVideoCap(cap: number, hints?: ConnectionHints): number {
-  if (hints?.saveData || ['slow-2g','2g'].includes(hints?.effectiveType ?? '') || (typeof hints?.downlink === 'number' && hints.downlink > 0 && hints.downlink < 1)) return Math.min(cap, 360);
-  if (hints?.effectiveType === '3g' || (typeof hints?.downlink === 'number' && hints.downlink > 0 && hints.downlink < 3)) return Math.min(cap, 480);
-  return cap;
-}
+import type { ConnectionHints } from './networkPolicy.ts';
+export { initialVideoCap } from './networkPolicy.ts';
+export type { ConnectionHints } from './networkPolicy.ts';
 export const networkHints = () => typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { connection?: ConnectionHints }).connection;
