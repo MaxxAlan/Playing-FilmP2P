@@ -9,6 +9,7 @@ import RecommendedMovies from '../components/RecommendedMovies.tsx';
 import StarIcon from '../../../shared/icons/StarIcon.tsx';
 import LazyImage from '../../../shared/components/ui/LazyImage.tsx';
 const TrailerModal = lazy(() => import('../../trailers/components/TrailerModal.tsx'));
+import ViewerCheck from '../../../shared/components/ui/ViewerCheck.tsx';
 import MoviePlayer from '../components/MoviePlayer.tsx';
 
 const MovieDetailPage: React.FC = () => {
@@ -80,6 +81,7 @@ const MovieDetailPage: React.FC = () => {
         </div>
       </div>
 
+      <ViewerCheck />
       <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mt-8">
         <div className="md:col-span-3 lg:col-span-2">
           <LazyImage

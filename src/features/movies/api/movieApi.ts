@@ -1,7 +1,8 @@
 import { recordMetric } from '../../../shared/lib/performance.ts';
 import { CATALOG_TTL_MS, readCatalogCache, writeCatalogCache } from './catalogCache.ts';
 import type { Movie } from '../model/movie.ts';
-import { mapMovie, type RawMovie } from './movieMapper.ts';
+import { mapMovie } from './movieMapper.ts';
+import { validateCatalog } from './catalogValidation.ts';
 
 const MOVIES_URL = import.meta.env.VITE_CATALOG_URL?.trim() || 'https://raw.githubusercontent.com/crytals-sc/json-link/main/movies.json';
 const FALLBACK_URL = import.meta.env.VITE_CATALOG_FALLBACK_URL?.trim();
@@ -19,7 +20,7 @@ async function readWarmCatalog(): Promise<Movie[] | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const raw = await Promise.race([readCatalogCache(storage, window.location.origin, MOVIES_URL), new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 150); })]);
-    return raw ? (raw as RawMovie[]).map(mapMovie) : null;
+    return raw ? validateCatalog(raw).movies.map(mapMovie) : null;
   } catch { return null; }
   finally { if (timer !== undefined) clearTimeout(timer); }
 }
@@ -30,7 +31,7 @@ async function loadCatalog(url: string, timeoutMs: number): Promise<Movie[]> {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const started = performance.now();
-    const response = await fetch(url, { signal: controller.signal });
+    const response = await fetch(url, { signal: controller.signal, cache: 'no-cache' });
     if (!response.ok) throw new Error(`Không tải được danh sách phim (HTTP ${response.status}).`);
     recordMetric('catalog.headers_ms', performance.now() - started);
     const parseStarted = performance.now();
@@ -38,10 +39,12 @@ async function loadCatalog(url: string, timeoutMs: number): Promise<Movie[]> {
     recordMetric('catalog.body_parse_ms', performance.now() - parseStarted);
     if (!Array.isArray(rawData)) throw new Error('Dữ liệu danh sách phim không hợp lệ.');
     const mapStarted = performance.now();
-    const mapped = (rawData as RawMovie[]).map(mapMovie);
+    const checked = validateCatalog(rawData);
+    const mapped = checked.movies.map(mapMovie);
+    recordMetric('catalog.rejected', checked.rejected + checked.duplicates, 'count');
     recordMetric('catalog.map_ms', performance.now() - mapStarted);
     const storage = cacheStorage();
-    if (storage) void writeCatalogCache(storage, window.location.origin, MOVIES_URL, rawData);
+    if (storage) void writeCatalogCache(storage, window.location.origin, MOVIES_URL, checked.movies);
     recordMetric('catalog.total_ms', performance.now() - started);
     return mapped;
   } catch (error) {
@@ -52,11 +55,11 @@ async function loadCatalog(url: string, timeoutMs: number): Promise<Movie[]> {
   }
 }
 
-export const fetchMovies = (): Promise<Movie[]> => {
-  if (cachedMovies !== null && Date.now() < memoryExpiresAt) return Promise.resolve(cachedMovies);
+export const fetchMovies = (refresh = false): Promise<Movie[]> => {
+  if (!refresh && cachedMovies !== null && Date.now() < memoryExpiresAt) return Promise.resolve(cachedMovies);
   if (!moviesPromise) {
     moviesPromise = (async () => {
-      const warm = await readWarmCatalog();
+      const warm = refresh ? null : await readWarmCatalog();
       if (warm !== null) {
         cachedMovies = warm;
         memoryExpiresAt = Date.now() + 60000;

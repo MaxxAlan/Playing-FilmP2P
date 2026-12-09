@@ -1,6 +1,8 @@
 ﻿import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Movie } from '../model/movie.ts';
+import { deviceProfile } from '../../../shared/lib/deviceProfile.ts';
+import { selectVariant, posterSrcSet } from '../../../shared/lib/mediaVariants.ts';
 import LazyImage from '../../../shared/components/ui/LazyImage.tsx';
 import StarIcon from '../../../shared/icons/StarIcon.tsx';
 import TrailerModal from '../../trailers/components/TrailerModal.tsx';
@@ -57,11 +59,6 @@ const QuickPreviewModal: React.FC<QuickPreviewModalProps> = ({
     }
   };
 
-  const handleMouseLeaveModal = () => {
-    if (!isTrailerModalOpen) {
-      onClose();
-    }
-  };
 
   return (
     <>
@@ -70,15 +67,13 @@ const QuickPreviewModal: React.FC<QuickPreviewModalProps> = ({
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8 bg-black/70 backdrop-blur-md animate-[fade-in_0.2s_ease-out]"
           onClick={onClose}
-          onMouseLeave={handleMouseLeaveModal}
         >
           {/* Main Popup Container Expanded 2.6x */}
           <div
             style={positionStyle}
             className="relative w-full max-w-5xl bg-[#0f172a] border border-slate-700/80 rounded-3xl p-6 sm:p-10 shadow-2xl text-white my-auto overflow-hidden animate-[scale-up_0.2s_ease-out] ring-1 ring-purple-500/20"
             onClick={(e) => e.stopPropagation()}
-            onMouseLeave={handleMouseLeaveModal}
-          >
+            >
             {/* Close Button Top Right */}
             <button
               onClick={onClose}
@@ -94,7 +89,10 @@ const QuickPreviewModal: React.FC<QuickPreviewModalProps> = ({
               <div className="md:col-span-5 flex justify-center">
                 <div className="relative w-full max-w-[280px] md:max-w-[320px] aspect-[2/3] rounded-2xl overflow-hidden border-2 border-slate-700/80 shadow-2xl bg-slate-900 group">
                   <LazyImage
-                    src={movie.posterUrl}
+                    fallbackSrc={movie.posterUrl}
+                    src={selectVariant(movie.posterVariants,deviceProfile.posterWidth) ?? movie.posterUrl}
+                    srcSet={posterSrcSet(movie.posterVariants,deviceProfile.posterWidth)}
+                    sizes="(max-width: 767px) 80vw, 320px"
                     alt={`Poster for ${movie.title}`}
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     placeholderClassName="w-full h-full"

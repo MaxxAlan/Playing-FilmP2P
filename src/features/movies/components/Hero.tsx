@@ -68,7 +68,7 @@ const Hero: React.FC<HeroProps> = ({ movie, t = (key) => key, onHoverChange }) =
             fetchPriority="high"
             alt={`Poster for ${movie.title}`}
             className={`w-full h-full object-cover object-center transition-transform duration-[5.999s] ease-linear ${
-              isHovering ? 'scale-105' : 'scale-100 animate-[ken-burns_4s_ease-in-out_infinite]'
+              deviceProfile.heroRotationMs === 0 ? 'scale-100' : isHovering ? 'scale-105' : 'scale-100 motion-safe:animate-[ken-burns_4s_ease-in-out_infinite]'
             }`}
             placeholderClassName="w-full h-full"
           />

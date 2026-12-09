@@ -26,7 +26,7 @@ const HomePage: React.FC = () => {
   useEffect(() => {
     if (movies.length === 0) return;
 
-    setFeaturedMovie((prev) => prev ?? movies.find((m) => m.id === 1) ?? movies[0]);
+    setFeaturedMovie((prev) => movies.find(m => String(m.id) === String(prev?.id)) ?? movies.find((m) => String(m.id) === '1') ?? movies[0]);
 
     // FIX 2: Chỉ chạy setInterval khi không bị tạm dừng
     let intervalId: NodeJS.Timeout;
@@ -88,6 +88,7 @@ const HomePage: React.FC = () => {
 
   return (
     <>
+      <div className="flex items-center justify-end gap-2 pt-3 text-xs text-muted"><span>{movies.length} phim</span><button type="button" className="min-h-11 rounded border border-border px-3" disabled={isLoading} onClick={retry}>Cập nhật danh mục</button></div>
       {/* FIX 3: Truyền prop để Hero có thể điều khiển animation chuyển cảnh */}
       <Hero movie={featuredMovie} key={featuredMovie?.id} onHoverChange={setIsHeroPaused} />
       <section className="py-8">
