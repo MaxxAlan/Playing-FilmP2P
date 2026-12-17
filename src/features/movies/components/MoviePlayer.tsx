@@ -92,6 +92,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      releaseLandscape();
     };
   }, []);
 
@@ -109,6 +110,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      releaseLandscape();
     };
   }, [isTheaterMode]);
 
@@ -139,7 +141,10 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     const video = videoRef.current;
     if (!video) return;
     const begin = () => setIsNativeFullscreen(true);
-    const end = () => setIsNativeFullscreen(false);
+    const end = () => {
+      setIsNativeFullscreen(false);
+      releaseLandscape();
+    };
     video.addEventListener('webkitbeginfullscreen', begin);
     video.addEventListener('webkitendfullscreen', end);
     return () => {
