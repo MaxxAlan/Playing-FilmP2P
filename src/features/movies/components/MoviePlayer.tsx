@@ -139,8 +139,13 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
       const exit =
         document.exitFullscreen?.bind(document) ||
         webkitDocument.webkitExitFullscreen?.bind(document);
-      await exit?.();
-      releaseLandscape();
+      try {
+        await exit?.();
+      } catch {
+        // Native fullscreen may already have been dismissed by the browser.
+      } finally {
+        releaseLandscape();
+      }
       return;
     }
 
