@@ -46,6 +46,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     () => source?.kind === 'direct' && DIRECT_VIDEO_PATTERN.test(source.url),
     [source],
   );
+  const isHls = isDirectVideo && /\.m3u8(?:[?#]|$)/i.test(videoUrl);
   const embedUrl = useMemo(() => {
     if (source?.kind === 'drive') {
       return `https://drive.google.com/file/d/${source.fileId}/preview`;
@@ -215,7 +216,9 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               preload="metadata"
               onCanPlay={markReady}
               onWaiting={() => { setIsSlow(false); setIsLoading(true); }}
-              onSeeked={markReady}
+              onSeeked={(event) => {
+                if (event.currentTarget.readyState >= 3) markReady();
+              }}
               onPause={() => setIsLoading(false)}
               onPlaying={markReady}
               onError={(event) => {
@@ -326,6 +329,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
         }
       >
         <span role="status">{subtitleLabel}</span>
+        {isHls ? <span>HLS · chất lượng theo nguồn phát</span> : null}
         <div className="flex items-center gap-3">
           {isTheaterMode ? (
             <span className="hidden sm:inline">Xoay ngang để xem rộng hơn</span>
