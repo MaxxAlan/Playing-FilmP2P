@@ -22,6 +22,8 @@ type ScreenOrientationWithLock = ScreenOrientation & {
 
 type IOSVideoElement = HTMLVideoElement & {
   webkitEnterFullscreen?: () => void;
+  webkitExitFullscreen?: () => void;
+  webkitDisplayingFullscreen?: boolean;
 };
 
 const DIRECT_VIDEO_PATTERN = /\.(mp4|webm|ogg|m3u8)(?:[?#]|$)/i;
@@ -133,7 +135,31 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     }
   };
 
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const begin = () => setIsNativeFullscreen(true);
+    const end = () => setIsNativeFullscreen(false);
+    video.addEventListener('webkitbeginfullscreen', begin);
+    video.addEventListener('webkitendfullscreen', end);
+    return () => {
+      video.removeEventListener('webkitbeginfullscreen', begin);
+      video.removeEventListener('webkitendfullscreen', end);
+    };
+  }, [isDirectVideo, videoUrl, reloadKey]);
+
   const toggleFullscreen = async () => {
+    const video = videoRef.current;
+    if (video?.webkitDisplayingFullscreen && video.webkitExitFullscreen) {
+      try {
+        video.webkitExitFullscreen();
+      } catch {
+        // Native player may already be closing.
+      } finally {
+        releaseLandscape();
+      }
+      return;
+    }
     const webkitDocument = document as WebkitDocument;
     if (document.fullscreenElement || webkitDocument.webkitFullscreenElement) {
       const exit =
