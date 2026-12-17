@@ -81,9 +81,8 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   useEffect(() => {
     const handleFullscreenChange = () => {
       const webkitDocument = document as WebkitDocument;
-      const isFull = Boolean(
-        document.fullscreenElement || webkitDocument.webkitFullscreenElement,
-      );
+      const fullscreenElement = document.fullscreenElement || webkitDocument.webkitFullscreenElement;
+      const isFull = Boolean(fullscreenElement && containerRef.current?.contains(fullscreenElement));
       setIsNativeFullscreen(isFull);
       if (!isFull) releaseLandscape();
     };
@@ -167,7 +166,8 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
       return;
     }
     const webkitDocument = document as WebkitDocument;
-    if (document.fullscreenElement || webkitDocument.webkitFullscreenElement) {
+    const fullscreenElement = document.fullscreenElement || webkitDocument.webkitFullscreenElement;
+    if (fullscreenElement && containerRef.current?.contains(fullscreenElement)) {
       const exit =
         document.exitFullscreen?.bind(document) ||
         webkitDocument.webkitExitFullscreen?.bind(document);
