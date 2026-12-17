@@ -43,6 +43,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   );
   const [reloadKey, setReloadKey] = useState(0);
   const [resolution, setResolution] = useState(0);
+  const subtitleSignature = JSON.stringify(subtitles.map(({ src, language, label, default: enabled }) => [src, language, label, enabled]));
 
   const videoUrl = source?.kind === 'direct' ? source.url : '';
   const isDirectVideo = useMemo(
@@ -66,7 +67,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
 
   useEffect(() => {
     setSubtitleState(isDirectVideo && subtitles.length > 0 ? 'loading' : 'idle');
-  }, [videoUrl, isDirectVideo, subtitles.length, reloadKey]);
+  }, [videoUrl, isDirectVideo, subtitles.length, subtitleSignature, reloadKey]);
 
   useEffect(() => {
     if (!(videoUrl || embedUrl) || !isLoading) return;
