@@ -31,7 +31,7 @@ const TrailerPlayer: React.FC<TrailerPlayerProps> = ({
     className={`aspect-video w-full rounded-2xl overflow-hidden border border-border shadow-lg bg-black relative ${containerClassName}`}
   >
     {isLoading ? (
-      <div className="flex flex-col items-center justify-center gap-3 h-full">
+      <div className="flex flex-col items-center justify-center gap-3 h-full" role="status" aria-live="polite">
         <Spinner />
         {loadingLabel && <p className="text-sm text-muted animate-pulse">{loadingLabel}</p>}
       </div>
@@ -47,7 +47,7 @@ const TrailerPlayer: React.FC<TrailerPlayerProps> = ({
         allowFullScreen
         className="w-full h-full"
       />
-      <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer" className="absolute top-2 right-2 z-10 rounded-lg bg-black/80 px-3 py-2 text-xs text-white focus-visible:outline focus-visible:outline-2" aria-label="Mở trailer trực tiếp trên YouTube">Mở YouTube ↗</a>
+      <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer" className="absolute top-2 right-2 z-10 inline-flex min-h-11 items-center rounded-lg bg-black/80 px-3 py-2 text-xs text-white focus-visible:outline focus-visible:outline-2" aria-label="Mở trailer trực tiếp trên YouTube">Mở YouTube ↗</a>
       </>
     ) : (
       <div className="h-full flex flex-col items-center justify-center text-center px-6 gap-4 bg-gradient-to-br from-black via-slate-950 to-black">
@@ -62,7 +62,7 @@ const TrailerPlayer: React.FC<TrailerPlayerProps> = ({
           href={searchUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-xl transition"
+          className="inline-flex min-h-11 items-center px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-xl transition focus-visible:outline focus-visible:outline-2"
         >
           {searchLabel}
         </a>
