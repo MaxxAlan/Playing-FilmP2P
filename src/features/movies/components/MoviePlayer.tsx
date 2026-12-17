@@ -266,9 +266,16 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               onCanPlay={markReady}
               onWaiting={() => { setIsSlow(false); setIsLoading(true); }}
               onSeeked={(event) => {
-                if (event.currentTarget.readyState >= 3) markReady();
+                if (event.currentTarget.readyState >= 3 || event.currentTarget.paused) markReady();
               }}
-              onPause={() => setIsLoading(false)}
+              onPause={() => {
+                setIsLoading(false);
+                setIsSlow(false);
+              }}
+              onEnded={() => {
+                setIsLoading(false);
+                setIsSlow(false);
+              }}
               onPlaying={markReady}
               onError={(event) => {
                 const video = event.currentTarget;
