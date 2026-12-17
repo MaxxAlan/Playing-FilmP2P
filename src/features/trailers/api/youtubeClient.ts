@@ -16,6 +16,8 @@ export const searchYouTubeTrailers = async (
   movieYear?: number,
   apiKey?: string,
 ): Promise<TrailerResult[]> => {
+  if (!query.trim()) return [];
+  if (!apiKey?.trim()) throw new Error('YouTube API key is missing');
   const q = `${query} ${movieYear || ''} official trailer`.trim();
   const params = new URLSearchParams({
     part: 'snippet',
@@ -24,25 +26,35 @@ export const searchYouTubeTrailers = async (
     order: 'relevance',
     safeSearch: 'strict',
     videoEmbeddable: 'true',
+    videoSyndicated: 'true',
     q,
     key: apiKey || '',
   });
-  const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
-  if (!response.ok) throw new Error(`YouTube API returned ${response.status}`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`, { signal: controller.signal });
+    if (!response.ok) throw new Error(`YouTube API returned ${response.status}`);
 
-  const payload: { items?: YouTubeItem[] } = await response.json();
-  return (Array.isArray(payload.items) ? payload.items : [])
-    .map((item) => {
-      const id = item?.id?.videoId;
-      if (typeof id !== 'string' || !YOUTUBE_VIDEO_ID_PATTERN.test(id)) return null;
-      return {
-        id,
-        title: item?.snippet?.title || `${query} - Trailer`,
-        thumbnailUrl:
-          item?.snippet?.thumbnails?.high?.url ||
-          item?.snippet?.thumbnails?.medium?.url ||
-          `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
-      } satisfies TrailerResult;
-    })
-    .filter((item): item is TrailerResult => item !== null);
+    const payload: { items?: YouTubeItem[] } = await response.json();
+    const seen = new Set<string>();
+    return (Array.isArray(payload.items) ? payload.items : [])
+      .map((item) => {
+        const id = item?.id?.videoId;
+        if (typeof id !== 'string' || !YOUTUBE_VIDEO_ID_PATTERN.test(id)) return null;
+        if (seen.has(id)) return null;
+        seen.add(id);
+        return {
+          id,
+          title: item?.snippet?.title || `${query} - Trailer`,
+          thumbnailUrl:
+            item?.snippet?.thumbnails?.high?.url ||
+            item?.snippet?.thumbnails?.medium?.url ||
+            `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
+        } satisfies TrailerResult;
+      })
+      .filter((item): item is TrailerResult => item !== null);
+  } finally {
+    clearTimeout(timeout);
+  }
 };
