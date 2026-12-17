@@ -214,12 +214,14 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               playsInline
               preload="metadata"
               onCanPlay={markReady}
-              onWaiting={() => setIsLoading(true)}
+              onWaiting={() => { setIsSlow(false); setIsLoading(true); }}
+              onSeeked={markReady}
+              onPause={() => setIsLoading(false)}
               onPlaying={markReady}
               onError={(event) => {
                 const code = event.currentTarget.error?.code;
                 setIsLoading(false);
-                setIsSlow(true);
+                setIsSlow(false);
                 setMediaError(code === 4 ? 'Định dạng hoặc nguồn video không được trình duyệt hỗ trợ.' : code === 3 ? 'Không thể giải mã video.' : code === 2 ? 'Lỗi mạng khi tải video.' : 'Không thể phát video.');
               }}
               className="h-full w-full bg-black object-contain"
