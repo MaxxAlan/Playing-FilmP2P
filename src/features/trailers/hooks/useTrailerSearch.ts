@@ -21,6 +21,7 @@ export const useTrailerSearch = () => {
       const configured = getConfiguredTrailer(query, trailerUrl);
       if (configured.length > 0) {
         requestIdRef.current += 1;
+        currentSearchRef.current = null;
         setTrailers(configured);
         setActiveTrailer(configured[0]);
         setError(null);
@@ -29,10 +30,19 @@ export const useTrailerSearch = () => {
       }
 
       const searchQuery = `${query} ${movieYear || ''}`.trim();
-      if (!searchQuery) return;
+      if (!query.trim()) {
+        requestIdRef.current += 1;
+        currentSearchRef.current = null;
+        setTrailers([]);
+        setActiveTrailer(null);
+        setError(null);
+        setIsLoading(false);
+        return;
+      }
 
       if (!youtubeApiKey) {
         requestIdRef.current += 1;
+        currentSearchRef.current = null;
         setTrailers([]);
         setActiveTrailer(null);
         setError('Phim này chưa có trailer được xác minh trong dữ liệu.');
@@ -44,6 +54,9 @@ export const useTrailerSearch = () => {
 
       const cached = trailerCache.get(searchQuery);
       if (cached) {
+        requestIdRef.current += 1;
+        currentSearchRef.current = null;
+        setIsLoading(false);
         setTrailers(cached);
         setActiveTrailer(cached[0] || null);
         setError(cached.length > 0 ? null : 'Không tìm thấy trailer phù hợp.');
@@ -53,6 +66,8 @@ export const useTrailerSearch = () => {
       const requestId = ++requestIdRef.current;
       currentSearchRef.current = searchQuery;
       setIsLoading(true);
+      setTrailers([]);
+      setActiveTrailer(null);
       setError(null);
 
       try {
@@ -71,8 +86,10 @@ export const useTrailerSearch = () => {
           setError('Không thể tải trailer lúc này. Bạn vẫn có thể tìm trực tiếp trên YouTube.');
         }
       } finally {
-        if (requestId === requestIdRef.current) setIsLoading(false);
-        if (currentSearchRef.current === searchQuery) currentSearchRef.current = null;
+        if (requestId === requestIdRef.current) {
+          setIsLoading(false);
+          currentSearchRef.current = null;
+        }
       }
     },
     [youtubeApiKey],
