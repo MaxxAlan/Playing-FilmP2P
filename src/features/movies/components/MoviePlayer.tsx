@@ -190,6 +190,14 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
 
   const isFullscreen = isTheaterMode || isNativeFullscreen;
 
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !isHls) return;
+    if (video.canPlayType('application/vnd.apple.mpegurl') || video.canPlayType('application/x-mpegURL')) return;
+    setIsLoading(false);
+    setMediaError('Trình duyệt chưa hỗ trợ HLS trực tiếp. Hãy thử Safari hoặc chọn nguồn MP4 nếu có.');
+  }, [isHls, videoUrl, reloadKey]);
+
   return (
     <div
       ref={containerRef}
