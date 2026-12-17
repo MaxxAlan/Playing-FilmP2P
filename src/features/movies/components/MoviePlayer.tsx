@@ -202,6 +202,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     if (!video || !isHls) return;
     if (video.canPlayType('application/vnd.apple.mpegurl') || video.canPlayType('application/x-mpegURL')) return;
     setIsLoading(false);
+    setIsSlow(false);
     setMediaError('Trình duyệt chưa hỗ trợ HLS trực tiếp. Hãy thử Safari hoặc chọn nguồn MP4 nếu có.');
   }, [isHls, videoUrl, reloadKey]);
 
@@ -239,7 +240,14 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               onPause={() => setIsLoading(false)}
               onPlaying={markReady}
               onError={(event) => {
-                const code = event.currentTarget.error?.code;
+                const video = event.currentTarget;
+                if (isHls && !video.canPlayType('application/vnd.apple.mpegurl') && !video.canPlayType('application/x-mpegURL')) {
+                  setIsLoading(false);
+                  setIsSlow(false);
+                  setMediaError('Trình duyệt chưa hỗ trợ HLS trực tiếp. Hãy thử Safari hoặc chọn nguồn MP4 nếu có.');
+                  return;
+                }
+                const code = video.error?.code;
                 setIsLoading(false);
                 setIsSlow(false);
                 setMediaError(code === 4 ? 'Định dạng hoặc nguồn video không được trình duyệt hỗ trợ.' : code === 3 ? 'Không thể giải mã video.' : code === 2 ? 'Lỗi mạng khi tải video.' : 'Không thể phát video.');
