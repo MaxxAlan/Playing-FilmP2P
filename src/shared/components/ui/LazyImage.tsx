@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 
 interface LazyImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   placeholderClassName?: string;
@@ -9,47 +9,33 @@ const LazyImage: React.FC<LazyImageProps> = ({
   alt,
   className,
   placeholderClassName,
+  onLoad,
+  onError,
   ...props
 }) => {
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [isInView, setIsInView] = useState(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsInView(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '200px' },
-    );
-
-    const currentRef = containerRef.current;
-    if (currentRef) {
-      observer.observe(currentRef);
-    }
-
-    return () => {
-      if (currentRef) {
-        observer.unobserve(currentRef);
-      }
-    };
-  }, []);
+  const [failedSrc, setFailedSrc] = useState<string | undefined>();
+  const failed = !src || failedSrc === src;
 
   return (
-    <div
-      ref={containerRef}
-      className={`${placeholderClassName} relative bg-subtle overflow-hidden`}
-    >
-      {isInView && (
+    <div className={`${placeholderClassName ?? ''} relative bg-subtle overflow-hidden`}>
+      {failed ? (
+        <span role="img" aria-label={alt || 'Không có ảnh'} className="absolute inset-0 flex items-center justify-center p-2 text-center text-xs opacity-60">
+          {alt || 'Không có ảnh'}
+        </span>
+      ) : (
         <img
+          loading="lazy"
+          decoding="async"
+          {...props}
+          key={src}
           src={src}
           alt={alt}
-          className={`absolute top-0 left-0 w-full h-full transition-opacity duration-500 ${isLoaded ? 'opacity-100' : 'opacity-0'} ${className}`}
-          onLoad={() => setIsLoaded(true)}
-          {...props}
+          className={`absolute top-0 left-0 w-full h-full ${className ?? ''}`}
+          onLoad={onLoad}
+          onError={(event) => {
+            setFailedSrc(src);
+            onError?.(event);
+          }}
         />
       )}
     </div>
