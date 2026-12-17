@@ -264,7 +264,11 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               onLoadedMetadata={(event) => setResolution(event.currentTarget.videoHeight)}
               onResize={(event) => setResolution(event.currentTarget.videoHeight)}
               onCanPlay={markReady}
-              onWaiting={() => { setIsSlow(false); setIsLoading(true); }}
+              onWaiting={(event) => {
+                if (event.currentTarget.paused || event.currentTarget.ended || event.currentTarget.error) return;
+                setIsSlow(false);
+                setIsLoading(true);
+              }}
               onSeeked={(event) => {
                 if (event.currentTarget.readyState >= 3 || event.currentTarget.paused) markReady();
               }}
@@ -277,6 +281,12 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
                 setIsSlow(false);
               }}
               onPlaying={markReady}
+              onStalled={(event) => {
+                const video = event.currentTarget;
+                if (!video.paused && !video.ended && !video.error && video.readyState < 3) {
+                  setIsLoading(true);
+                }
+              }}
               onError={(event) => {
                 const video = event.currentTarget;
                 if (isHls && !video.canPlayType('application/vnd.apple.mpegurl') && !video.canPlayType('application/x-mpegURL')) {
