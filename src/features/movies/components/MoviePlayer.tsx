@@ -33,6 +33,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   const videoRef = useRef<IOSVideoElement>(null);
   const [isLoading, setIsLoading] = useState(Boolean(source));
   const [isSlow, setIsSlow] = useState(false);
+  const [mediaError, setMediaError] = useState<string | null>(null);
   const [isTheaterMode, setIsTheaterMode] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [subtitleState, setSubtitleState] = useState<'idle' | 'loading' | 'ready' | 'error'>(
@@ -55,6 +56,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   useEffect(() => {
     setIsLoading(Boolean(source));
     setIsSlow(false);
+    setMediaError(null);
   }, [source, reloadKey]);
 
   useEffect(() => {
@@ -106,6 +108,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   }, [isTheaterMode]);
 
   const markReady = () => {
+    setMediaError(null);
     setIsLoading(false);
     setIsSlow(false);
   };
@@ -213,9 +216,11 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               onCanPlay={markReady}
               onWaiting={() => setIsLoading(true)}
               onPlaying={markReady}
-              onError={() => {
+              onError={(event) => {
+                const code = event.currentTarget.error?.code;
                 setIsLoading(false);
                 setIsSlow(true);
+                setMediaError(code === 4 ? 'Định dạng hoặc nguồn video không được trình duyệt hỗ trợ.' : code === 3 ? 'Không thể giải mã video.' : code === 2 ? 'Lỗi mạng khi tải video.' : 'Không thể phát video.');
               }}
               className="h-full w-full bg-black object-contain"
             >
@@ -249,6 +254,13 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
             Phim này chưa có nguồn phát.
           </div>
         )}
+
+        {mediaError ? (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/90 px-6 text-center text-sm text-white" role="alert">
+            <span>{mediaError}</span>
+            <button type="button" onClick={() => setReloadKey((key) => key + 1)} className="rounded-lg bg-white/15 px-4 py-3 font-semibold">Thử lại</button>
+          </div>
+        ) : null}
 
         {isLoading ? (
           <div
