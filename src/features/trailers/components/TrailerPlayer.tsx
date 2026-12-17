@@ -42,10 +42,10 @@ const TrailerPlayer: React.FC<TrailerPlayerProps> = ({
         referrerPolicy="strict-origin-when-cross-origin"
         src={`https://www.youtube.com/embed/${videoId}?playsinline=1&rel=0&hl=vi&autoplay=${autoplay ? '1' : '0'}`}
         title={`${title} - YouTube Trailer`}
-        frameBorder="0"
+        loading={autoplay ? 'eager' : 'lazy'}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen
-        className="w-full h-full"
+        className="block w-full h-full border-0"
       />
       <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer" className="absolute top-2 right-2 z-10 inline-flex min-h-11 items-center rounded-lg bg-black/80 px-3 py-2 text-xs text-white focus-visible:outline focus-visible:outline-2" aria-label="Mở trailer trực tiếp trên YouTube">Mở YouTube ↗</a>
       </>
