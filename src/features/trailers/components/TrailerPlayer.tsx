@@ -1,4 +1,5 @@
 import React from 'react';
+import { YOUTUBE_VIDEO_ID_PATTERN } from '../lib/youtube.ts';
 import Spinner from '../../../shared/components/ui/Spinner.tsx';
 
 interface TrailerPlayerProps {
@@ -34,15 +35,20 @@ const TrailerPlayer: React.FC<TrailerPlayerProps> = ({
         <Spinner />
         {loadingLabel && <p className="text-sm text-muted animate-pulse">{loadingLabel}</p>}
       </div>
-    ) : videoId ? (
+    ) : videoId && YOUTUBE_VIDEO_ID_PATTERN.test(videoId) ? (
+      <>
       <iframe
-        src={`https://www.youtube.com/embed/${videoId}${autoplay ? '?autoplay=1&rel=0' : ''}`}
+        key={videoId}
+        referrerPolicy="strict-origin-when-cross-origin"
+        src={`https://www.youtube.com/embed/${videoId}?playsinline=1&rel=0&hl=vi&autoplay=${autoplay ? '1' : '0'}`}
         title={`${title} - YouTube Trailer`}
         frameBorder="0"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen
         className="w-full h-full"
       />
+      <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer" className="absolute top-2 right-2 z-10 rounded-lg bg-black/80 px-3 py-2 text-xs text-white focus-visible:outline focus-visible:outline-2" aria-label="Mở trailer trực tiếp trên YouTube">Mở YouTube ↗</a>
+      </>
     ) : (
       <div className="h-full flex flex-col items-center justify-center text-center px-6 gap-4 bg-gradient-to-br from-black via-slate-950 to-black">
         <div className="text-4xl" aria-hidden="true">
