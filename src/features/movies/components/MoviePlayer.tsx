@@ -40,6 +40,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     'idle',
   );
   const [reloadKey, setReloadKey] = useState(0);
+  const [resolution, setResolution] = useState(0);
 
   const videoUrl = source?.kind === 'direct' ? source.url : '';
   const isDirectVideo = useMemo(
@@ -58,6 +59,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     setIsLoading(Boolean(source));
     setIsSlow(false);
     setMediaError(null);
+    setResolution(0);
   }, [source, reloadKey]);
 
   useEffect(() => {
@@ -222,6 +224,8 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
               controls
               playsInline
               preload="metadata"
+              onLoadedMetadata={(event) => setResolution(event.currentTarget.videoHeight)}
+              onResize={(event) => setResolution(event.currentTarget.videoHeight)}
               onCanPlay={markReady}
               onWaiting={() => { setIsSlow(false); setIsLoading(true); }}
               onSeeked={(event) => {
@@ -337,7 +341,7 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
         }
       >
         <span role="status">{subtitleLabel}</span>
-        {isHls ? <span>HLS · chất lượng theo nguồn phát</span> : null}
+        {isDirectVideo && resolution > 0 ? <span>{resolution}p{isHls ? " · HLS" : ""}</span> : isHls ? <span>HLS</span> : null}
         <div className="flex items-center gap-3">
           {isTheaterMode ? (
             <span className="hidden sm:inline">Xoay ngang để xem rộng hơn</span>
