@@ -55,8 +55,10 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
   useEffect(() => {
     setIsLoading(Boolean(source));
     setIsSlow(false);
-    setSubtitleState(isDirectVideo && subtitles.length > 0 ? 'loading' : 'idle');
+  }, [source, reloadKey]);
 
+  useEffect(() => {
+    setSubtitleState(isDirectVideo && subtitles.length > 0 ? 'loading' : 'idle');
   }, [source, isDirectVideo, subtitles.length, reloadKey]);
 
   useEffect(() => {
@@ -91,7 +93,10 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsTheaterMode(false);
+      if (event.key === 'Escape') {
+        setIsTheaterMode(false);
+        releaseLandscape();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
@@ -158,6 +163,14 @@ const MoviePlayer: React.FC<MoviePlayerProps> = ({ source, title, subtitles = []
       // iPhone Safari rejects element fullscreen for cross-origin iframes.
     }
 
+    if (isDirectVideo && videoRef.current?.webkitEnterFullscreen) {
+      try {
+        videoRef.current.webkitEnterFullscreen();
+        return;
+      } catch {
+        // Fall back to theater mode.
+      }
+    }
     setIsTheaterMode(true);
     void requestLandscape();
   };
